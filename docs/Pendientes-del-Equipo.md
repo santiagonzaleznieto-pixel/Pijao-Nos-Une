@@ -5,7 +5,7 @@ Esta es la lista de tareas que **no puede hacer Claude**: necesitan una contrase
 
 Se hacen a su ritmo, pero las marcadas con ⏰ tienen fecha. Cuando termine una, márquela con `[x]` o avísele a Claude para que la marque y siga con lo que dependa de ella.
 
-*Actualizada el 7 de noviembre de 2026.*
+*Actualizada el 28 de noviembre de 2026.*
 
 ---
 
@@ -106,7 +106,7 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
 
 ### 9. Invitar al equipo y empezar las pruebas (app 0.19.0)
 
-- [ ] **Autorizar a Claude a aplicar la migración 0020 y publicar la función «restablecer-con-codigo»** en Supabase. Sin eso el servidor sigue pidiendo la verificación en dos pasos para algunas acciones y el código para recuperar el acceso no funciona.
+- [x] **Migración 0020 y función «restablecer-con-codigo»:** aplicadas y publicadas el 22 de noviembre de 2026.
 - [ ] **Instalar la 0.19.0 encima de la anterior** desde el enlace fijo: https://github.com/santiagonzaleznieto-pixel/Pijao-Nos-Une/releases/download/app-ultima/pijao-nos-une.apk
 - [ ] **Invitar:** en la app, Más → «Invitar y aprobar» → nombre y celular → «Enviar por WhatsApp». La persona descarga la app desde el enlace del mensaje, toca «Tengo un código de invitación» y crea su cuenta. Usted la aprueba en la misma pantalla y ella hace el curso corto (3 lecciones y 5 preguntas).
 - [ ] **Si alguien olvida la contraseña:** en «Invitar y aprobar» → «Recuperar el acceso de alguien» → «Código» → «Enviar por WhatsApp». La persona toca «Olvidé mi contraseña» y escribe su correo, el código y su contraseña nueva.
@@ -114,7 +114,7 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
 - [ ] **Solo Android:** quienes tengan iPhone todavía no pueden usar la app.
 - [ ] **Abogado:** confirmar que, mientras no exista la página de la campaña, basta la página pública «Mis datos» como canal para los derechos de los titulares (Ley 1581). En el panel solo aparece un aviso cuando llega una solicitud.
 
-- [ ] **Autorizar la migración 0021** (Personas, dónde vota, repetidos, verificación por llamada e informe semanal). Ya está probada en GitHub; sin ella la pestaña Personas de la app 0.20.0 solo muestra lo guardado en el teléfono y «Dónde vota» no se puede guardar.
+- [x] **Migración 0021** (Personas, dónde vota, repetidos, verificación por llamada e informe semanal): aplicada y verificada en producción el 28 de noviembre de 2026. El primer sorteo y el primer informe semanal llegan solos el lunes 30 de noviembre a las 7 a. m.
 - [ ] **Llenar los puestos de votación de Pijao** en el panel: Configuración → Catálogos → «C-21 · Puestos de votación de Pijao». Copiarlos de la Divipole de la Registraduría (nombre del puesto como aparece allí). Así el equipo los elige de una lista en vez de escribirlos.
 - [ ] **Instalar la 0.20.0** desde el mismo enlace fijo y probar: el número de cada predio en el mapa (acercando), la pestaña Personas, y «Dónde vota» con una persona de prueba.
 

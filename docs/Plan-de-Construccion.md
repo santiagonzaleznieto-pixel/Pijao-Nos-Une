@@ -636,20 +636,20 @@ El sistema de diseño está publicado y las 53 pantallas están diseñadas con t
 
 **Objetivo:** el equipo completo, organizado por zonas y protegido en terreno, escuchando a la comunidad y convirtiendo lo escuchado en programa de gobierno.
 
-**Avance al 10 de noviembre de 2026** (rama `fase-2/diseno`; solo para el equipo, sin la parte pública ni la división del mapa por zonas, por decisión del dueño; las pruebas serán con el equipo más cercano, no con 300 colaboradores):
+**Avance al 28 de noviembre de 2026** (rama `fase-2/diseno`; solo para el equipo, sin la parte pública ni la división del mapa por zonas, por decisión del dueño; las pruebas serán con el equipo más cercano, no con 300 colaboradores):
 
 | Bloque | Estado | Detalle |
 |---|---|---|
 | 3.2 Jornada y seguridad | 🟡 App y panel | Iniciar y terminar la jornada (también sin señal), ubicación cada minuto solo durante la jornada y con la app abierta, «¿Todo bien?» cada 2 horas y aviso a la hora prevista de terminar (notificaciones locales). **SOS** manteniendo 3 segundos: con señal llega al instante; sin señal queda en cola y ofrece llamar al 123 o mandar un mensaje de texto con la ubicación. Panel «Seguridad en terreno» con jornadas activas, última ubicación y alertas SOS con celular y contacto de emergencia. **Falta:** ubicación con la app cerrada (servicio en primer plano), alerta automática de no regreso al Director y jornada nocturna |
 | 3.3 Equipo | 🟡 | Panel: crear y asignar tareas; **eventos** (0019) que el equipo ve en la app sin señal. **Falta:** turnos, mensajes internos, directorio, cursos adicionales, gastos, insignias, salida del equipo y «Ver como» |
-| 3.4 Calidad | 🟡 | Panel «Calidad» con las alertas automáticas del servidor y su revisión. **Falta:** sorteo semanal del 5 % y fusión de duplicados |
-| 3.5 Informes | 🟡 | Panel «Informe» del día, la semana o el mes, imprimible en una página para el candidato. **Falta:** envío automático, estadísticas avanzadas, metas, historia electoral e importar y exportar |
+| 3.4 Calidad | 🟡 | Panel «Calidad» con las alertas automáticas, **Repetidos** (unir viviendas y personas sin perder nada) y **Verificación por llamada** con el sorteo semanal del 5 % (0021). **Falta:** fotos repetidas, GPS falso, velocidades imposibles y fuera de zona u horario |
+| 3.5 Informes | 🟡 | Panel «Informe» del día, la semana o el mes, imprimible en una página para el candidato, e **informe semanal automático** cada lunes a las 7 a. m. (0021). **Falta:** el envío automático del diario y el mensual, la hoja de cálculo, estadísticas avanzadas, metas, historia electoral e importar y exportar |
 | 3.6 Escucha | 🟡 | Panel «Necesidades» por eje con su recorrido (C-19). **Falta:** banco de propuestas, programa versionado, historias y encuestas (lo público queda para la página de la campaña) |
 | 3.9 Incidentes | ✅ App y panel | Reporte confidencial desde la app (sin señal también) y revisión en el panel |
 | 3.10 Ayuda | ✅ App | P-45 con preguntas frecuentes, reportar un error y novedades |
-| 3.11 Persona | 🟡 | **Cumpleañeros de hoy** en la app y el panel, con fecha de cumpleaños aparte (0018). **Falta:** línea de tiempo completa de la persona |
+| 3.11 Persona | 🟡 | **Cumpleañeros de hoy** (0018); pestaña **Personas** con filtros, **dónde vota** (puesto y mesa) e **historia completa** de cada persona (0021). **Falta:** cumpleaños de la semana |
 | Visitas (pedidos del dueño) | ✅ | Más necesidades, una sola pregunta, finca solo en rural, sostén sin «Relación» y sin repetir, fechas con listas y edad, varios canales, contratista del Estado, sin «Dirección errónea», retomar la visita sin terminar |
-| Servidor | ✅ Aplicado el 10 nov | Migraciones **0018** (cumpleaños, canales, sostén, panel de seguridad, incidentes y necesidades) y **0019** (eventos), probadas en GitHub y en seco contra producción. El dueño las autorizó y quedaron aplicadas y verificadas en producción |
+| Servidor | ✅ En producción | Migraciones **0018** (cumpleaños, canales, sostén, panel de seguridad, incidentes y necesidades) y **0019** (eventos), aplicadas el 10 de noviembre; **0020** (acceso simplificado) el 22 y **0021** (personas, dónde vota, repetidos, verificación por llamada e informe semanal) el 28. Todas probadas en GitHub, autorizadas por el dueño y verificadas en producción |
 
 ### 3.1 Territorio y zonas
 
@@ -825,7 +825,7 @@ El sistema de diseño está publicado y las 53 pantallas están diseñadas con t
 ### 3.11 Persona: complementos
 
 - [ ] **Cumpleaños de la semana (7.5):** solo de personas que autorizaron el contacto, nunca de menores. Los mensajes de saludo llegan en la Fase 4.
-- [ ] **Línea de tiempo completa (7.6):** visitas, eventos, tareas, consentimientos y solicitudes. Los mensajes se suman en la Fase 4.
+- [x] **Línea de tiempo completa (7.6):** visitas, tareas, autorizaciones, necesidades, verificaciones y uniones de repetidos («Historia» en la ficha de la persona, 0021). La asistencia a eventos se suma con 3.3 y los mensajes en la Fase 4.
 
 ### 3.12 Despliegue
 
