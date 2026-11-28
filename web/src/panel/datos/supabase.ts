@@ -5,7 +5,9 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../../config";
 import { mensajeDeError } from "../../logica/utiles";
 import { diaMas } from "../../logica/utiles";
 import { limpiarFiltros } from "@nucleo/personas";
-import type { Duplicados, EventoHistoria, FiltrosPersonas, InformeSemanal, PersonaLista, ResumenPersonas, Verificaciones } from "./tipos";
+import type {
+  ClasificacionesPanel, Duplicados, EventoHistoria, FiltrosPersonas, InformeSemanal, PersonaLista, ResumenPersonas, SensiblesPanel, Verificaciones,
+} from "./tipos";
 import type { AlertaCalidadPanel, CumpleaneroPanel, EventoPanel, IncidentePanel, InformePanel, NecesidadPanel, NuevaTarea, NuevoEvento, Seguridad, TareaPanel } from "./tipos";
 import type {
   AvisoPanel, MetricasPiloto, CasaPanel, Colaborador, DefPermiso, Dispositivo, FilaAuditoria, FiltrosAuditoria, Fuente, Invitacion, OpcionCatalogo, PerfilPanel,
@@ -333,6 +335,9 @@ export class FuenteSupabase implements Fuente {
     return this.rpc<{ total: number; filas: PersonaLista[] }>("rpc_personas_lista", { p: { ...limpiarFiltros(f), desde, limite: 50 } });
   }
   resumenPersonas() { return this.rpc<ResumenPersonas>("rpc_personas_resumen"); }
+  // 0022
+  clasificaciones() { return this.rpc<ClasificacionesPanel>("rpc_personas_clasificaciones"); }
+  sensibles(id: string) { return this.rpc<SensiblesPanel>("rpc_persona_sensibles", { p_id: id }); }
   historiaPersona(id: string) { return this.rpc<EventoHistoria[]>("rpc_persona_historia", { p_id: id }); }
   async guardarVotacion(id: string, vota: string | null, puesto: string | null, mesa: string | null) {
     await this.rpc("rpc_persona_votacion", { p_id: id, p_vota: vota, p_puesto: puesto, p_mesa: mesa });

@@ -6,6 +6,7 @@ import { PERMISOS, PLANTILLAS } from "@nucleo/permisos";
 import { PARAMS_POR_DEFECTO } from "@nucleo/reglas";
 import { diaMas } from "../../logica/utiles";
 import { ErrorPanel } from "./supabase";
+import { clasesLocal } from "@nucleo/clasificaciones";
 import { limpiarFiltros, type EventoHistoria, type FiltrosPersonas, type PersonaLista, type ResumenPersonas } from "@nucleo/personas";
 import type { Duplicados, InformeSemanal, Verificaciones } from "./tipos";
 import type { AlertaCalidadPanel, AlertaSos, CumpleaneroPanel, EventoPanel, IncidentePanel, InformePanel, NecesidadPanel, NuevaTarea, NuevoEvento, Seguridad, TareaPanel } from "./tipos";
@@ -571,7 +572,8 @@ export class FuenteDemo implements Fuente {
       (!x.vereda || n(p.barrio_vereda).includes(n(x.vereda))) && (!x.puesto || n(p.puesto_votacion) === n(x.puesto)) &&
       (!x.mesa || p.mesa_votacion === x.mesa) && (!x.sin_puesto || !p.puesto_votacion) &&
       (!x.vota || (x.vota === "sin_dato" ? !p.vota_en_pijao : p.vota_en_pijao === x.vota)) && (!x.estado || p.estado === x.estado) &&
-      (!x.predio || (p.predio ?? "").includes(x.predio)) && (!x.id || p.id === x.id) && (!x.registro_por || p.registrado_por === x.registro_por));
+      (!x.predio || (p.predio ?? "").includes(x.predio)) && (!x.id || p.id === x.id) && (!x.registro_por || p.registrado_por === x.registro_por) &&
+      (!x.clase || clasesDemo(p).includes(x.clase)));
     return { total: filas.length, filas: filas.slice(desde, desde + 50).map((p) => ({ ...p })) };
   }
   async resumenPersonas(): Promise<ResumenPersonas> {
@@ -599,6 +601,18 @@ export class FuenteDemo implements Fuente {
       { fecha: haceDias(9), tipo: "autorizacion", titulo: "Autorizó: datos personales", detalle: "Método: firma pantalla", por: p.registrado_por ?? null },
       { fecha: p.creado_en ?? haceDias(9), tipo: "registro", titulo: "Quedó registrada", detalle: null, por: p.registrado_por ?? null },
     ] : [];
+  }
+  async clasificaciones() {
+    await espera();
+    const clases: Record<string, number> = {};
+    for (const p of this.personasL) for (const c of clasesDemo(p)) clases[c] = (clases[c] ?? 0) + 1;
+    return { total: this.personasL.length, sensibles: true, clases };
+  }
+  async sensibles(id: string) {
+    await espera();
+    const s = SENSIBLES_DEMO(Number(id.replace(/\D/g, "")));
+    this.auditar("ver_datos_sensibles", "persona", id, {});
+    return { ...s, autorizo_simpatia: Boolean(s.simpatia), autorizo_sensibles: Boolean(s.discapacidad || s.victima_conflicto || s.etnia) };
   }
   async guardarVotacion(id: string, vota: string | null, puesto: string | null, mesa: string | null) {
     await espera();
@@ -660,8 +674,42 @@ export class FuenteDemo implements Fuente {
   }
 }
 
+/** Datos sensibles de ejemplo (inventados) para la demostración. */
+function SENSIBLES_DEMO(i: number) {
+  return {
+    simpatia: i % 4 === 0 ? "apoya" : i % 4 === 1 ? "indeciso" : null,
+    discapacidad: i % 7 === 2 ? "fisica" : i % 11 === 5 ? "visual" : i % 3 === 0 ? "ninguna" : null,
+    victima_conflicto: i % 9 === 3 ? "si" : i % 3 === 0 ? "no" : null,
+    etnia: i % 10 === 6 ? "afrocolombiana" : i % 3 === 0 ? "ninguna" : null,
+  };
+}
+
+/** Las clases de una persona de ejemplo, como las arma el servidor (incluidas las sensibles: el panel es del staff). */
+function clasesDemo(p: PersonaLista): string[] {
+  const i = Number(p.id.replace(/\D/g, ""));
+  const s = SENSIBLES_DEMO(i);
+  return [
+    ...clasesLocal({ ...p, id: p.id, vivienda_id: p.fuera_de_pijao ? null : `viv-${i}`, edad_anios: p.edad, tiene_contacto_autorizado: p.contacto_autorizado },
+      { zona_urbana_rural: p.zona_urbana_rural }),
+    `simpatia:${s.simpatia ?? "no_registrado"}`, `discapacidad:${s.discapacidad ?? "sin_dato"}`,
+    `victima:${s.victima_conflicto ?? "sin_dato"}`, `etnia:${s.etnia ?? "sin_dato"}`,
+  ];
+}
+
 /** Persona de ejemplo para la demostración (nombres inventados, nada real). */
 function personaEjemplo(i: number): PersonaLista {
+  // Una de cada nueve vive fuera de Pijao (0022): sin casa ni vereda, con su ciudad.
+  if (i % 9 === 4) {
+    const ciudades = ["Bogotá", "Cali", "Armenia", "Medellín"];
+    return {
+      id: `pe-${i}`, completo: true, propia: false, nombre: `Persona de ejemplo ${i}`, cedula: String(24000000 + i * 1371), tipo_documento: "CC",
+      telefono: `310${String(1000000 + i * 7919).slice(0, 7)}`, telefono_es_whatsapp: true, correo: null, fecha_nacimiento: `19${70 + (i % 25)}-05-1${i % 9}`,
+      edad: new Date().getFullYear() - (1970 + (i % 25)), sexo: i % 2 ? "hombre" : "mujer", ocupacion: "empleado_privado", vive_en_otra_ciudad: ciudades[i % ciudades.length], fuera_de_pijao: true,
+      vota_en_pijao: "si", puesto_votacion: null, mesa_votacion: null, estado: "activa", contacto_autorizado: true, interes_info: true,
+      canales_preferidos: ["whatsapp"], temas_interes: ["empleo_emprendimiento"], voluntario: "tal_vez",
+      registrado_por: "Colaboradora de ejemplo", creado_en: haceDias(2 + (i % 10)), ultima_visita: null,
+    };
+  }
   const nombres = ["Ana", "Luis", "María", "Jorge", "Carmen", "Pedro", "Rosa", "Andrés", "Gloria", "Diego", "Luz", "Camilo"];
   const apellidos = ["Ejemplo", "Muestra", "Prueba", "Modelo"];
   const veredas = ["Centro", "Norte", "La Mina", "El Placer", "Las Palmas"];
@@ -674,7 +722,11 @@ function personaEjemplo(i: number): PersonaLista {
     direccion: i % 2 ? null : `Calle de ejemplo ${i}`, nombre_finca: i % 2 ? `Finca de ejemplo ${i}` : null, barrio_vereda: veredas[i % veredas.length],
     predio: i % 5 === 0 ? `Predio IGAC 63548010000000010${String(i + 1).padStart(4, "0")}000000000` : null,
     vota_en_pijao: conPuesto ? "si" : i % 6 === 0 ? "no" : null, puesto_votacion: conPuesto ? puestos[i % 2] : null, mesa_votacion: conPuesto ? String(1 + (i % 7)) : null,
-    estado: i === 7 ? "no_contactar" : "activa", contacto_autorizado: i % 3 !== 1,
+    estado: i === 7 ? "no_contactar" : "activa", contacto_autorizado: i % 3 !== 1, zona_urbana_rural: i % 2 ? "rural" : "urbana",
+    sexo: i % 2 ? "hombre" : "mujer", ocupacion: ["caficultor", "comerciante", "ama_de_casa", "jornalero", "docente"][i % 5],
+    voluntario: i % 5 === 0 ? "si" : i % 5 === 1 ? "tal_vez" : "no", interes_info: i % 3 !== 1, anfitrion: i % 8 === 0,
+    canales_preferidos: i % 3 !== 1 ? ["whatsapp"] : null, temas_interes: [["vias_movilidad"], ["agua_ambiente", "salud"], ["campo_cafe"]][i % 3],
+    anios_en_pijao: i % 4 === 0 ? "1_5" : "5_mas",
     registrado_por: i % 2 ? "Colaborador de ejemplo" : "Colaboradora de ejemplo", creado_en: haceDias(1 + (i % 20)), ultima_visita: haceDias(i % 10),
   };
 }

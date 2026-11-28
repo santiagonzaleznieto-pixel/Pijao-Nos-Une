@@ -35,7 +35,9 @@ export const CAMPOS_PERSONA = ["id", "primer_nombre", "segundo_nombre", "primer_
   "canal_preferido", "mejor_horario", "anios_en_pijao", "vive_en_otra_ciudad", "vota_en_pijao", "puesto_votacion",
   "mesa_votacion", "interes_info", "voluntario", "anfitrion", "temas_interes", "cumple_mes", "cumple_dia", "canales_preferidos",
   // sensibles: viajan en claro solo hasta el servidor, que los cifra (8.8); en el teléfono van en la base cifrada
-  "cedula", "telefono", "telefono2", "correo", "simpatia"] as const;
+  "cedula", "telefono", "telefono2", "correo", "simpatia",
+  // 0022: datos sensibles con su propia autorización; el servidor los cifra y el teléfono no guarda copia
+  "discapacidad", "victima_conflicto", "etnia"] as const;
 export const CAMPOS_NECESIDAD = ["id", "tema", "prioridad", "texto", "alcance", "origen", "desea_respuesta"] as const;
 export const CAMPOS_VISITA = ["id", "fecha", "resultado", "autorizacion_verbal", "notas", "seguimiento_requerido",
   "seguimiento_fecha", "seguimiento_motivo", "seguimiento_asignado_a", "volante_entregado", "ubicacion_manual",

@@ -8,11 +8,12 @@ import { Linking, Text, View } from "react-native";
 import { etiqueta } from "@/core/catalogos";
 import { fechaConDia } from "@/core/formato";
 import {
-  cedulaVisible, codigoPredio, fechaSinHora, numeroPredio, sabeDondeVota, telefonoVisible, textoDondeVota, type EventoHistoria, type PersonaLista,
+  cedulaVisible, codigoPredio, esquemaServidor, fechaSinHora, lugarPersona, numeroPredio, sabeDondeVota, telefonoVisible, textoDondeVota,
+  type EventoHistoria, type PersonaLista,
 } from "@/core/personas";
 import { encolarAccion } from "@/servicios/campo";
-import { cliente, useApp } from "@/servicios/contexto";
-import { historiaPersona, obtenerPersona } from "@/servicios/personas";
+import { useApp } from "@/servicios/contexto";
+import { historiaPersona, obtenerPersona, verSensibles, type Sensibles } from "@/servicios/personas";
 import { Aviso, Avatar, Boton, Cargando, Dato, Fila, Insignia, ItemLista, Pantalla, Seccion, TituloMedio, Vacio } from "@/ui/componentes";
 import { color, fuente, tl } from "@/ui/tema";
 
@@ -31,7 +32,8 @@ export default function Persona() {
   const [historia, setHistoria] = useState<EventoHistoria[] | null>(null);
   const [errorHistoria, setErrorHistoria] = useState(false);
   const [verToda, setVerToda] = useState(false);
-  const [simpatia, setSimpatia] = useState<string | null>(null);
+  const [sens, setSens] = useState<Sensibles | null>(null);
+  const [conSensibles, setConSensibles] = useState(false);
   const [mensaje, setMensaje] = useState<{ tipo: "ok" | "error" | "alerta"; texto: string } | null>(null);
   const entorno = { almacen: app.almacen, conectado: app.conectado, practica: app.practica, usuarioId: app.usuarioId };
 
@@ -39,7 +41,9 @@ export default function Persona() {
     let vivo = true;
     (async () => {
       const x = await obtenerPersona(entorno, id);
+      const config = await app.almacen.listar("configuracion");
       if (!vivo) return;
+      setConSensibles(esquemaServidor(config) >= 22);
       setP(x);
       const vid = x?.vivienda_id;
       if (vid) {
@@ -66,17 +70,19 @@ export default function Persona() {
 
   const noContactar = (p.estado ?? "activa") !== "activa";
   const puedeEditar = (app.perfil?.esStaff ?? false) || p.propia || (app.perfil?.tiene("O-06", zona) ?? false);
-  const puedeSimpatia = app.perfil?.tiene("O-02", zona) ?? false;
+  const puedeVerSensibles = app.perfil?.tiene("O-02", zona) ?? false;
   const telefono = p.telefono ?? null;
   const predio = codigoPredio(p.predio);
   const nPredio = numeroPredio(predio);
   const ced = cedulaVisible(p);
   const eventos = historia ? (verToda ? historia : historia.slice(0, 12)) : [];
 
-  async function verSimpatia() {
-    const { data, error } = await cliente.rpc("rpc_persona_completa", { p_id: id });
-    if (error) setMensaje({ tipo: "error", texto: app.conectado ? "No tiene permiso para ver la simpatía." : "Necesita conexión." });
-    else setSimpatia(((data as { simpatia?: string | null })?.simpatia) || "Sin dato");
+  async function verDatosSensibles() {
+    try {
+      setSens(await verSensibles(entorno, id));
+    } catch (e) {
+      setMensaje({ tipo: "error", texto: e instanceof Error && e.message ? e.message : "No se pudieron cargar los datos sensibles." });
+    }
   }
   async function marcarNoContactar() {
     if (!app.usuarioId || !p) return;
@@ -95,9 +101,10 @@ export default function Persona() {
         <Avatar nombre={p.nombre} tam={72} tono={noContactar ? "rojo" : "azul"} />
         <TituloMedio>{p.nombre || "Persona"}</TituloMedio>
         {p.apodo ? <Text style={e.suave}>«{p.apodo}»</Text> : null}
-        <Text style={[e.suave, { textAlign: "center" }]}>{[p.direccion || p.nombre_finca, p.barrio_vereda].filter(Boolean).join(" · ") || "Sin vereda registrada"}</Text>
+        <Text style={[e.suave, { textAlign: "center" }]}>{lugarPersona(p)}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
           {p.propia ? <Insignia texto="La registré yo" tono="turquesa" icono="check" /> : null}
+          {p.fuera_de_pijao ? <Insignia texto="Vive fuera de Pijao" tono="azul" icono="pin" /> : null}
           {p.completo && sabeDondeVota(p) ? <Insignia texto="Sabe dónde vota" tono="verde" icono="check" /> : null}
           {p.voluntario === "si" ? <Insignia texto="Quiere ser voluntario" tono="naranja" icono="mano" /> : null}
         </View>
@@ -119,7 +126,6 @@ export default function Persona() {
             {p.sexo ? <Dato etiqueta="Sexo" valor={SEXO[p.sexo] ?? p.sexo} /> : null}
             {p.ocupacion ? <Dato etiqueta="Ocupación" valor={etiqueta("C-07", p.ocupacion, p.ocupacion)} /> : null}
             {p.canal_preferido ? <Dato etiqueta="Prefiere que lo contacten por" valor={p.canal_preferido.replace(/_/g, " ")} /> : null}
-            {simpatia ? <Dato etiqueta="Simpatía [SENSIBLE]" valor={simpatia} /> : null}
             <Dato etiqueta="Autorizó que lo contacten" valor={p.contacto_autorizado ? "Sí" : "No"} ultimo />
           </Seccion>
           {telefono && !noContactar && p.contacto_autorizado ? (
@@ -128,8 +134,24 @@ export default function Persona() {
               <Boton texto="WhatsApp" variante="contorno" icono="mensaje" onPress={() => Linking.openURL(`https://wa.me/57${telefono}`)} estilo={{ flex: 1 }} />
             </Fila>
           ) : null}
-          {puedeSimpatia && !simpatia && app.conectado && !app.practica ? (
-            <Boton texto="Ver la simpatía (queda registrado)" variante="suave" icono="ojo" onPress={verSimpatia} />
+          {sens ? (
+            <Seccion titulo="Datos sensibles">
+              <Dato etiqueta="Simpatía" valor={sens.simpatia ? etiqueta("C-09", sens.simpatia, sens.simpatia) : "Sin registrar"} ultimo={!conSensibles} />
+              {conSensibles ? (
+                <>
+                  <Dato etiqueta="Discapacidad" valor={sens.discapacidad ? etiqueta("C-22", sens.discapacidad, sens.discapacidad) : "Sin registrar"} />
+                  <Dato etiqueta="Víctima del conflicto" valor={sens.victima_conflicto ? etiqueta("C-23", sens.victima_conflicto, sens.victima_conflicto) : "Sin registrar"} />
+                  <Dato etiqueta="Pertenencia étnica" valor={sens.etnia ? etiqueta("C-24", sens.etnia, sens.etnia) : "Sin registrar"} ultimo />
+                </>
+              ) : null}
+            </Seccion>
+          ) : null}
+          {puedeVerSensibles && !sens && app.conectado && !app.practica ? (
+            <Boton texto="Ver los datos sensibles (queda registrado)" variante="suave" icono="ojo" onPress={verDatosSensibles} />
+          ) : null}
+          {puedeEditar && conSensibles && !p.local ? (
+            <Boton texto="Agregar o corregir datos sensibles" variante="suave" icono="editar"
+              onPress={() => router.push({ pathname: "/persona/sensibles", params: { id } })} />
           ) : null}
 
           <Seccion titulo="Dónde vota">
@@ -140,6 +162,13 @@ export default function Persona() {
               onPress={() => router.push({ pathname: "/persona/votacion", params: { id } })} />
           ) : null}
 
+          {p.fuera_de_pijao ? (
+            <Seccion titulo="Dónde vive">
+              <Dato etiqueta="Ciudad o municipio" valor={p.vive_en_otra_ciudad ?? "Fuera de Pijao"} />
+              <Dato etiqueta="En el mapa" valor="No sale: no tiene casa en Pijao" ultimo={!p.registrado_por} />
+              {p.registrado_por ? <Dato etiqueta="La registró" valor={`${p.registrado_por}${p.creado_en ? ` · ${fechaConDia(p.creado_en)}` : ""}`} ultimo /> : null}
+            </Seccion>
+          ) : (
           <Seccion titulo="Vivienda">
             <Dato etiqueta="Dirección" valor={[p.direccion, p.complemento].filter(Boolean).join(" ") || p.nombre_finca || "Sin registrar"} />
             <Dato etiqueta="Vereda o barrio" valor={p.barrio_vereda ?? "Sin registrar"} />
@@ -148,6 +177,7 @@ export default function Persona() {
             <Dato etiqueta="Última visita" valor={p.ultima_visita ? fechaConDia(p.ultima_visita) : "Sin visitas"} ultimo={!p.registrado_por} />
             {p.registrado_por ? <Dato etiqueta="La registró" valor={`${p.registrado_por}${p.creado_en ? ` · ${fechaConDia(p.creado_en)}` : ""}`} ultimo /> : null}
           </Seccion>
+          )}
           {p.vivienda_id ? <Boton texto="Ver la vivienda" variante="contorno" icono="casa" onPress={() => router.push(`/vivienda/${p.vivienda_id}`)} /> : null}
         </>
       ) : null}

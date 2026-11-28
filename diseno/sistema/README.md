@@ -6,7 +6,7 @@ Pijao Nos Une is the field app and web panel for Jaime González's campaign for 
 - **Say what will happen, not how the system works.** «Registrar aquí», not «Crear registro de vivienda». A button names the action; the confirmation names the result («Guardado»).
 - **No jargon:** «sin señal» instead of «offline», «enviar» instead of «sincronizar», «teléfono» instead of «dispositivo».
 - **Errors explain and offer a way out:** «No se pudo enviar. Lo intentaremos de nuevo cuando haya señal.» Never a technical code, never blame.
-- **Before the official campaign period** no text asks for votes or promises anything. Messages talk about listening and building together. The current entry slogan is provisional: «Juntos, casa por casa.»
+- **Before the official campaign period** no text asks for votes or promises anything. Messages talk about listening and building together. The slogan is the name itself, «Pijao nos une» (owner's decision, 28 November 2026); the entry screen no longer repeats a second line.
 - **Formats (3.6):** day/month/year dates («7 de noviembre»), 12-hour time with «a. m.» and «p. m.», Bogotá time, thousands with a period (1.284) and percentages with a space (38 %).
 - **No emoji** anywhere in the product.
 - **Sentence-case capitals.** Uppercase is only for the section label (`etiqueta`) and for the name PIJAO NOS UNE.

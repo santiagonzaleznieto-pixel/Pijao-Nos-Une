@@ -56,6 +56,9 @@ export const ENVIOS: Record<string, Envio> = {
   votacion: (i, rpc) => rpc("rpc_persona_votacion", {
     p_id: i.payload?.persona_id, p_vota: i.payload?.vota ?? null, p_puesto: i.payload?.puesto ?? null, p_mesa: i.payload?.mesa ?? null,
   }),
+  // 0022: persona que vive fuera de Pijao (sin casa en el mapa) y datos sensibles con su autorización.
+  registrar_persona: (i, rpc) => rpc("rpc_registrar_persona", { p: i.payload }),
+  sensibles: (i, rpc) => rpc("rpc_guardar_sensibles", { p_id: i.payload?.persona_id, p: i.payload?.datos ?? {} }),
   incidente: (i, rpc) => rpc("rpc_incidente", { p: i.payload }),
   eliminar: (i, rpc) => rpc("rpc_eliminar_registro", { p_tabla: i.payload?.tabla, p_id: i.payload?.id, p_motivo: i.payload?.motivo ?? "" }),
   anuncio_leido: (i, rpc) => rpc("rpc_anuncio_leido", { p_id: i.payload?.id }),

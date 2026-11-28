@@ -16,7 +16,8 @@ type Pestana = (typeof PESTANAS)[number][0];
 
 // Claves que tienen su propia pestaña o que escribe el sistema.
 const ESPECIALES = new Set(["calendario_legal", "canal_titulares_correo", "canal_titulares_whatsapp", "responsable_tratamiento", "ultimo_respaldo"]);
-const SISTEMA = new Set(["C-01", "C-02", "C-09", "C-10", "C-11", "C-18"]);
+// C-22 a C-24 (datos sensibles, 0022): el servidor solo acepta sus claves, así que tampoco se agregan opciones.
+const SISTEMA = new Set(["C-01", "C-02", "C-09", "C-10", "C-11", "C-18", "C-22", "C-23", "C-24"]);
 
 export function Configuracion({ pestanaInicial }: { pestanaInicial?: string }) {
   const { perfil } = usePanel();

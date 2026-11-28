@@ -2,6 +2,7 @@
 // filtros y dónde vota cada una. Qué ve cada quien lo decide el servidor (rpc_personas_lista): el Director y el
 // Administrador, todo; un colaborador, completas las que él registró y, de las demás, solo el nombre y la vereda.
 // Aquí solo hay lógica sin pantallas (se prueba en __tests__/personas.test.ts).
+import { clasesLocal, esClaseSensible } from "./clasificaciones";
 import { mascaraCedula, mascaraTelefono, type PersonaV } from "./enmascarado";
 
 /** Consulta oficial del lugar de votación (pide un captcha: se hace a mano, nunca de forma automática). */
@@ -39,6 +40,10 @@ export interface PersonaLista {
   puesto_votacion?: string | null;
   mesa_votacion?: string | null;
   anios_en_pijao?: string | null;
+  /** 0022: ciudad de quien vive fuera de Pijao (no tiene casa en el mapa). */
+  vive_en_otra_ciudad?: string | null;
+  fuera_de_pijao?: boolean | null;
+  canales_preferidos?: string[] | null;
   voluntario?: string | null;
   interes_info?: boolean | null;
   anfitrion?: boolean | null;
@@ -66,6 +71,8 @@ export interface FiltrosPersonas {
   mias?: boolean;
   registro_por?: string;
   id?: string;
+  /** 0022: una clase «campo:valor» de core/clasificaciones.ts (por ejemplo «vive:fuera» o «discapacidad:visual»). */
+  clase?: string;
 }
 
 export interface ResumenPersonas {
@@ -147,6 +154,7 @@ type PV = {
   eliminado_en?: string | null; creado_por?: string | null; creado_en?: string | null; edad_anios?: number | null;
   cedula_ult3?: string | null; telefono_ult4?: string | null; vota_en_pijao?: string | null; tiene_contacto_autorizado?: boolean | null;
   puesto_votacion?: string | null; mesa_votacion?: string | null; anios_en_pijao?: string | null;
+  vive_en_otra_ciudad?: string | null;
 };
 
 const norm = (t: unknown) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -155,8 +163,13 @@ const norm = (t: unknown) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g
  * Sin señal: la lista se arma con lo que el teléfono ya tiene (vista enmascarada personas_v y las viviendas). Nunca
  * muestra más de lo que el servidor dejó guardar en el teléfono.
  */
-export function listaLocal(personas: PersonaV[], viviendas: Record<string, unknown>[], f: FiltrosPersonas, usuarioId: string | null): PersonaLista[] {
+export function listaLocal(personas: PersonaV[], viviendas: Record<string, unknown>[], f: FiltrosPersonas, usuarioId: string | null,
+  hogares: Record<string, unknown>[] = []): PersonaLista[] {
   const casas = new Map(viviendas.map((v) => [String(v.id), v]));
+  const sostenes = new Set(hogares.map((h) => h.sosten_persona_id).filter(Boolean).map(String));
+  // Las clases sensibles no se pueden filtrar sin señal: el teléfono nunca guarda esos datos.
+  if (f.clase && esClaseSensible(f.clase)) return [];
+  const porId = new Map((personas as unknown as ({ id: string } & Record<string, unknown>)[]).map((x) => [String(x.id), x]));
   const filtros = limpiarFiltros(f);
   const texto = norm(filtros.texto);
   const filas = (personas as unknown as PV[])
@@ -171,6 +184,7 @@ export function listaLocal(personas: PersonaV[], viviendas: Record<string, unkno
         predio: (v?.referencia as string) ?? null, zona_urbana_rural: (v?.zona_urbana_rural as string) ?? null,
         vota_en_pijao: p.vota_en_pijao ?? null, puesto_votacion: x.puesto_votacion ?? null, mesa_votacion: x.mesa_votacion ?? null,
         anios_en_pijao: x.anios_en_pijao ?? null,
+        vive_en_otra_ciudad: x.vive_en_otra_ciudad ?? null, fuera_de_pijao: !p.vivienda_id || Boolean((x.vive_en_otra_ciudad ?? "").trim()),
         estado: p.estado ?? null, edad: p.edad_anios ?? null, cedula_ult3: p.cedula_ult3 ?? null, telefono_ult4: p.telefono_ult4 ?? null,
         contacto_autorizado: p.tiene_contacto_autorizado ?? null, creado_en: p.creado_en ?? null,
       };
@@ -186,6 +200,10 @@ export function listaLocal(personas: PersonaV[], viviendas: Record<string, unkno
       if (filtros.estado && p.estado !== filtros.estado) return false;
       if (filtros.mias && !p.propia) return false;
       if (filtros.id && p.id !== filtros.id) return false;
+      if (filtros.clase) {
+        const fila = porId.get(p.id);
+        if (!fila || !clasesLocal(fila, p.vivienda_id ? casas.get(p.vivienda_id) : undefined, sostenes).includes(filtros.clase)) return false;
+      }
       return true;
     });
   return filas.sort((a, b) => norm(a.nombre).localeCompare(norm(b.nombre)));
@@ -206,7 +224,15 @@ export function telefonoVisible(p: PersonaLista): string | null {
 
 /** Lugar corto para la fila: dirección o finca y vereda. */
 export function lugarPersona(p: PersonaLista): string {
+  if (p.fuera_de_pijao) return p.vive_en_otra_ciudad ? `Vive en ${p.vive_en_otra_ciudad} (fuera de Pijao)` : "Vive fuera de Pijao";
   return [p.direccion || p.nombre_finca, p.barrio_vereda].filter(Boolean).join(" · ") || "Sin vereda registrada";
+}
+
+/** Versión de la base del servidor (configuracion.esquema_version, 0022): la app activa lo nuevo solo cuando ya existe. */
+export function esquemaServidor(config: readonly Record<string, unknown>[]): number {
+  const v = config.find((c) => c.clave === "esquema_version")?.valor;
+  const n = Number(typeof v === "object" && v !== null ? JSON.stringify(v) : v);
+  return Number.isFinite(n) ? n : 0;
 }
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];

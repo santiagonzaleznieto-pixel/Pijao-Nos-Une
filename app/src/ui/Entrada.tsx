@@ -1,8 +1,9 @@
 // Entrada de la app (2.7): el anillo de cuatro colores se dibuja, el logo llega desde la izquierda, PIJAO · NOS · UNE sube
-// por líneas, se traza la línea fina y aparece el mensaje corto. Menos de 2 segundos (3.5), una vez por apertura. Con «reducir
+// por líneas y se traza la línea fina. La frase es el propio nombre, «Pijao nos une» (decisión del dueño del 28 de noviembre
+// de 2026), así que no se repite debajo. Menos de 2 segundos (3.5), una vez por apertura. Con «reducir
 // movimiento» dura menos de un segundo y sin desplazamientos. Solo transform, opacity y el trazo de los arcos.
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Image, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Image, StyleSheet, View } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Stop, Text as SvgText } from "react-native-svg";
 import { curvaAfilada, curvaSuave, useMovimientoReducido } from "./movimiento";
 import { color, degradado, fuente } from "./tema";
@@ -39,7 +40,6 @@ export function Entrada({ alTerminar }: { alTerminar: () => void }) {
   const logo = useRef(new Animated.Value(0)).current;
   const lineas = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
   const trazo = useRef(new Animated.Value(0)).current;
-  const mensaje = useRef(new Animated.Value(0)).current;
   const salida = useRef(new Animated.Value(0)).current;
 
   const terminada = useRef(false);
@@ -54,7 +54,6 @@ export function Entrada({ alTerminar }: { alTerminar: () => void }) {
       t(logo, 640, 220, rebote),
       ...lineas.map((l, i) => t(l, 480, 560 + i * 80)),
       t(trazo, 480, 1000),
-      t(mensaje, 400, 940),
     ]).start();
     const espera = reducido ? 600 : 1520;
     const sale = reducido ? 150 : 340;
@@ -69,7 +68,7 @@ export function Entrada({ alTerminar }: { alTerminar: () => void }) {
 
   const desplazar = (v: Animated.Value, desde: number) => (reducido ? 0 : v.interpolate({ inputRange: [0, 1], outputRange: [desde, 0] }));
   return (
-    <Animated.View accessible accessibilityLabel="Pijao Nos Une. Juntos, casa por casa." pointerEvents={saliendo ? "none" : "auto"} style={[StyleSheet.absoluteFill, e.raiz,
+    <Animated.View accessible accessibilityLabel="Pijao Nos Une." pointerEvents={saliendo ? "none" : "auto"} style={[StyleSheet.absoluteFill, e.raiz,
       { opacity: salida.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: salida.interpolate({ inputRange: [0, 1], outputRange: [0, reducido ? 0 : 60] }) }] }]}>
       <View style={{ width: 220, height: 220 }}>
         <Svg width={220} height={220} viewBox="0 0 220 220" style={StyleSheet.absoluteFill}>
@@ -99,9 +98,6 @@ export function Entrada({ alTerminar }: { alTerminar: () => void }) {
       <Animated.View style={[e.trazo, { transform: [{ scaleX: trazo }] }]}>
         {degradado.map((c) => <View key={c} style={{ flex: 1, backgroundColor: c }} />)}
       </Animated.View>
-      <Animated.View style={{ opacity: mensaje, transform: [{ translateY: desplazar(mensaje, 14) }] }}>
-        <Text style={e.mensaje}>Juntos, casa por casa.</Text>
-      </Animated.View>
     </Animated.View>
   );
 }
@@ -113,5 +109,4 @@ const e = StyleSheet.create({
   ranura: { height: 54, overflow: "hidden", alignItems: "center" },
   nos: { fontFamily: fuente.tituloMedio, fontSize: 20, letterSpacing: 6.4, color: color.texto, paddingLeft: 6.4 },
   trazo: { flexDirection: "row", width: 120, height: 3, borderRadius: 2, overflow: "hidden", marginTop: 22 },
-  mensaje: { marginTop: 16, fontFamily: fuente.tituloMedio, fontSize: 16, letterSpacing: 0.6, color: color.textoSuave },
 });

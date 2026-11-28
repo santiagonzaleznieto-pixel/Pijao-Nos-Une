@@ -5,25 +5,25 @@ import { useEffect, useState } from "react";
 import { Image, Modal, Text, View } from "react-native";
 import { evaluarRegistro } from "@/core/calidad";
 import { claves, etiqueta, opciones, RESULTADOS_CON_CONTACTO, RESULTADOS_SOLO_PUNTO } from "@/core/catalogos";
-import { autorizacionVigente, canalesAtencion, textoPara, TEXTO_SENSIBLE, VERSION_TEXTO_LOCAL, type Metodo, type TextoVigente } from "@/core/consentimiento";
+import { autorizacionVigente, canalesAtencion, textoPara, TEXTO_SENSIBLE, TEXTO_SENSIBLES, VERSION_TEXTO_LOCAL, type Metodo, type TextoVigente } from "@/core/consentimiento";
 import { aplicarAutorizacion, problemasDeEnvio } from "@/core/envio";
 import { zonaDePunto, type Geometria } from "@/core/geo";
 import { nuevoId } from "@/core/ids";
 import { param } from "@/core/reglas";
-import { avisosDeNota, normalizarTelefono, palabrasSospechosas, validarCedula, validarCorreo, validarEdades, validarFechaNacimiento, validarNombre } from "@/core/validadores";
+import { avisosDeNota, palabrasSospechosas, validarEdades } from "@/core/validadores";
 import { segundosRegistro, tipoRegistro } from "@/core/metricas";
+import { esquemaServidor } from "@/core/personas";
 import { borradorVacio, type Borrador, type PersonaBorrador } from "@/core/visita";
 import { guardarBorrador, guardarVisita } from "@/servicios/campo";
 import { useApp } from "@/servicios/contexto";
 import { CamaraFoto } from "@/ui/CamaraFoto";
 import { Aviso, Avatar, Boton, Campo, Cargando, Casilla, Contador, Dato, Enlace, Etiqueta, Fila, ItemLista, Opciones, Pantalla, Pasos, Seccion, Semaforo, Texto, Vacio } from "@/ui/componentes";
 import { Firma } from "@/ui/Firma";
-import { SelectorCumpleanos, SelectorFechaNacimiento } from "@/ui/SelectorFecha";
+import { FormularioPersona } from "@/ui/FormularioPersona";
 import { color, fuente, radio, tl } from "@/ui/tema";
 
 const PASOS = ["Antes de empezar", "Ubicación", "Foto de fachada", "Vivienda", "Resultado", "Hogar", "Personas", "Necesidades",
-  "Participación", "Simpatía", "Autorización", "Notas", "Cierre"];
-const SI_NO: [string, string][] = [["si", "Sí"], ["no", "No"], ["no_sabe", "No sabe"]];
+  "Participación", "Datos sensibles", "Autorización", "Notas", "Cierre"];
 const OCUPACION_VIV: [string, string][] = [["habitada", "Habitada"], ["deshabitada", "Deshabitada"], ["construccion", "En construcción"], ["temporal", "Uso temporal o turístico"]];
 const RIESGOS: [string, string][] = [["derrumbe", "Derrumbe"], ["inundacion", "Inundación"], ["quebrada", "Cerca de quebrada"]];
 const ACTIVIDAD: [string, string][] = [["negocio", "Negocio"], ["finca_cafetera", "Finca cafetera"], ["alojamiento", "Alojamiento turístico"], ["otra", "Otra"], ["ninguna", "Ninguna"]];
@@ -38,7 +38,9 @@ export default function Visita() {
   const [camara, setCamara] = useState<"fachada" | "problema" | "autorizacion" | null>(null);
   const [persona, setPersona] = useState<PersonaBorrador | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [aut, setAut] = useState({ metodo: null as Metodo | null, registro: false, datos: false, contacto: false, simpatia: false, historia: false, firma: null as unknown, noVolver: false });
+  const [aut, setAut] = useState({ metodo: null as Metodo | null, registro: false, datos: false, contacto: false, simpatia: false, historia: false, firma: null as unknown, noVolver: false, sensibles: false });
+  // 0022: los datos sensibles nuevos solo se piden cuando el servidor ya los acepta (si no, rechazaría la visita).
+  const [conSensibles, setConSensibles] = useState(false);
   const [guardado, setGuardado] = useState<{ color: string; motivos: string[] } | null>(null);
   const [vistas, setVistas] = useState(0);
   const [necesidadInicial] = useState(() => nuevoId());
@@ -50,7 +52,9 @@ export default function Visita() {
     (async () => {
       setVistas((await app.almacen.getMeta<number>("vistas_antes_de_empezar")) ?? 0);
       setTextoAut(autorizacionVigente(await app.almacen.listar("textos_legales")));
-      setCanales(canalesAtencion(await app.almacen.listar("configuracion")));
+      const config = await app.almacen.listar("configuracion");
+      setCanales(canalesAtencion(config));
+      setConSensibles(esquemaServidor(config) >= 22);
       if (q.borrador) { setB((await app.almacen.obtener("borradores", q.borrador)) as unknown as Borrador); return; }
       if (q.vivienda && app.usuarioId) {
         const v = await app.almacen.obtener("viviendas", q.vivienda);
@@ -363,13 +367,23 @@ export default function Visita() {
 
       {paso === 9 ? (
         <>
-          <Aviso tipo="alerta" texto="Registre lo que la persona dijo, no lo que usted supone. Solo si lo expresó por iniciativa propia." />
-          {bb.personas.map((p) => (
-            <Seccion key={p.id} titulo={String(p.primer_nombre ?? "Persona")}>
-              <Opciones opciones={opciones("C-09")} valor={(p.simpatia as string) ?? "no_registrado"}
-                onCambio={(v) => cambiar({ ...bb, personas: bb.personas.map((x) => (x.id === p.id ? { ...x, simpatia: v } : x)) })} />
-            </Seccion>
-          ))}
+          <Aviso tipo="alerta" texto="Registre lo que la persona dijo, no lo que usted supone. Todo es opcional: la persona no está obligada a responder." />
+          {bb.personas.map((p) => {
+            const poner = (k: string, v: unknown) => cambiar({ ...bb, personas: bb.personas.map((x) => (x.id === p.id ? { ...x, [k]: v } : x)) });
+            return (
+              <Seccion key={p.id} titulo={String(p.primer_nombre ?? "Persona")}>
+                <Opciones etiqueta="Simpatía (solo si la expresó por iniciativa propia)" opciones={opciones("C-09")} valor={(p.simpatia as string) ?? "no_registrado"}
+                  onCambio={(v) => poner("simpatia", v)} />
+                {conSensibles ? (
+                  <>
+                    <Opciones etiqueta="¿Tiene alguna discapacidad?" opciones={opciones("C-22")} valor={(p.discapacidad as string) ?? null} onCambio={(v) => poner("discapacidad", v)} />
+                    <Opciones etiqueta="¿Es víctima del conflicto armado?" opciones={opciones("C-23")} valor={(p.victima_conflicto as string) ?? null} onCambio={(v) => poner("victima_conflicto", v)} />
+                    <Opciones etiqueta="Pertenencia étnica" opciones={opciones("C-24")} valor={(p.etnia as string) ?? null} onCambio={(v) => poner("etnia", v)} />
+                  </>
+                ) : null}
+              </Seccion>
+            );
+          })}
         </>
       ) : null}
 
@@ -381,6 +395,10 @@ export default function Visita() {
           <Casilla texto="(c) Recibir información de la campaña por el canal elegido" valor={aut.contacto} onCambio={(v) => setAut({ ...aut, contacto: v })} />
           <Casilla texto="(d) [SENSIBLE] Registrar la simpatía" detalle={TEXTO_SENSIBLE} valor={aut.simpatia} onCambio={(v) => setAut({ ...aut, simpatia: v })} />
           <Casilla texto="(e) Usar su historia en las comunicaciones" valor={aut.historia} onCambio={(v) => setAut({ ...aut, historia: v })} />
+          {conSensibles ? (
+            <Casilla texto="(f) [SENSIBLE] Registrar discapacidad, víctima del conflicto o pertenencia étnica" detalle={TEXTO_SENSIBLES}
+              valor={aut.sensibles} onCambio={(v) => setAut({ ...aut, sensibles: v })} />
+          ) : null}
           <Opciones etiqueta="¿Cómo autoriza?" opciones={[["firma_pantalla", "Firma en pantalla"], ["verbal", "Verbal"], ["papel", "Formulario en papel"]]}
             valor={aut.metodo} onCambio={(v) => setAut({ ...aut, metodo: v as Metodo })} />
           {aut.metodo === "firma_pantalla" ? <Firma alCambiar={(t) => setAut((a) => ({ ...a, firma: t }))} /> : null}
@@ -420,66 +438,6 @@ export default function Visita() {
           {calidad.motivos.length ? <Seccion titulo="Para revisar">{calidad.motivos.map((m) => <Texto key={m}>• {m}</Texto>)}</Seccion> : null}
         </>
       ) : null}
-    </Pantalla>
-  );
-}
-
-function FormularioPersona({ inicial, alGuardar, alCancelar, sostenEnHogar }: { inicial: PersonaBorrador; alGuardar: (p: PersonaBorrador) => void; alCancelar: () => void; sostenEnHogar: boolean }) {
-  const [p, setP] = useState<PersonaBorrador>({ tipo_documento: "CC", ...inicial });
-  const [error, setError] = useState<string | null>(null);
-  const poner = (k: string) => (v: unknown) => setP({ ...p, [k]: v });
-  const txt = (k: string) => String(p[k] ?? "");
-
-  function guardar() {
-    const n1 = validarNombre(p.primer_nombre, "El primer nombre"); if (!n1.ok) return setError(n1.mensaje);
-    const a1 = validarNombre(p.primer_apellido, "El primer apellido"); if (!a1.ok) return setError(a1.mensaje);
-    if (p.cedula) { const c = validarCedula(p.cedula); if (!c.ok) return setError(c.mensaje); }
-    if (p.fecha_nacimiento) { const f = validarFechaNacimiento(p.fecha_nacimiento); if (!f.ok) return setError(f.mensaje); }
-    else if (!p.mayor_edad_confirmada) return setError("Confirme que la persona es mayor de 18 años (R-16).");
-    if (p.telefono && !normalizarTelefono(p.telefono)) return setError("El teléfono no parece válido.");
-    if (p.correo) { const c = validarCorreo(p.correo); if (!c.ok) return setError(c.mensaje); }
-    const canales = ((p.canales_preferidos as string[] | undefined) ?? []).filter((c) => c !== "ninguno");
-    if (p.interes_info && !canales.length) return setError("Elija al menos un canal para recibir información.");
-    alGuardar({ ...p, telefono: p.telefono ? normalizarTelefono(p.telefono) : null });
-  }
-
-  return (
-    <Pantalla etiqueta="Nueva visita" titulo="Persona" pie={<>{error ? <Aviso tipo="error" texto={error} /> : null}<Fila><Boton texto="Cancelar" variante="suave" onPress={alCancelar} estilo={{ flex: 1 }} /><Boton texto="Guardar persona" onPress={guardar} estilo={{ flex: 1 }} /></Fila></>}>
-      <Etiqueta>Nombre</Etiqueta>
-      <Campo etiqueta="Primer nombre" value={txt("primer_nombre")} onChangeText={poner("primer_nombre")} />
-      <Campo etiqueta="Segundo nombre" value={txt("segundo_nombre")} onChangeText={poner("segundo_nombre")} />
-      <Campo etiqueta="Primer apellido" value={txt("primer_apellido")} onChangeText={poner("primer_apellido")} />
-      <Campo etiqueta="Segundo apellido" value={txt("segundo_apellido")} onChangeText={poner("segundo_apellido")} />
-      <Campo etiqueta="Cómo le gusta que le llamen" value={txt("apodo")} onChangeText={poner("apodo")} />
-      <Etiqueta>Documento y edad</Etiqueta>
-      <Opciones etiqueta="Tipo de documento" opciones={[["CC", "Cédula de ciudadanía"], ["CE", "Cédula de extranjería de residente"]]} valor={txt("tipo_documento")} onCambio={poner("tipo_documento")} />
-      <Campo etiqueta="Número de documento (solo con su autorización)" value={txt("cedula")} onChangeText={poner("cedula")} keyboardType="number-pad" />
-      <SelectorFechaNacimiento etiqueta="Fecha de nacimiento" valor={p.fecha_nacimiento as string | undefined}
-        onCambio={(iso, partes) => setP((x) => ({ ...x, fecha_nacimiento: iso,
-          // El cumpleaños sale de la fecha de nacimiento si todavía no se ha escogido.
-          cumple_mes: x.cumple_mes ?? (iso ? partes.mes : null), cumple_dia: x.cumple_dia ?? (iso ? partes.dia : null) }))} />
-      <SelectorCumpleanos etiqueta="Fecha de cumpleaños" mes={p.cumple_mes as number | null | undefined} dia={p.cumple_dia as number | null | undefined}
-        onCambio={(m, d) => setP((x) => ({ ...x, cumple_mes: m, cumple_dia: d }))} />
-      {!p.fecha_nacimiento ? <Casilla texto="Confirmo que es mayor de 18 años" valor={Boolean(p.mayor_edad_confirmada)} onCambio={poner("mayor_edad_confirmada")} /> : null}
-      <Opciones etiqueta="Sexo" opciones={SEXO} valor={txt("sexo")} onCambio={poner("sexo")} />
-      <Opciones etiqueta="Ocupación" opciones={opciones("C-07")} valor={txt("ocupacion")} onCambio={poner("ocupacion")} />
-      <Etiqueta>Contacto</Etiqueta>
-      <Campo etiqueta="Teléfono" value={txt("telefono")} onChangeText={poner("telefono")} keyboardType="phone-pad" />
-      <Casilla texto="El teléfono es WhatsApp" valor={Boolean(p.telefono_es_whatsapp)} onCambio={poner("telefono_es_whatsapp")} />
-      <Campo etiqueta="Correo" value={txt("correo")} onChangeText={poner("correo")} autoCapitalize="none" keyboardType="email-address" />
-      <Etiqueta>Participación</Etiqueta>
-      <Opciones etiqueta="¿Vota en Pijao?" opciones={SI_NO} valor={txt("vota_en_pijao")} onCambio={poner("vota_en_pijao")} />
-      <Opciones etiqueta="Años viviendo en Pijao" opciones={[["menos_1", "Menos de 1"], ["1_5", "1 a 5"], ["5_mas", "Más de 5"]]} valor={txt("anios_en_pijao")} onCambio={poner("anios_en_pijao")} />
-      {p.vota_en_pijao === "si" && p.anios_en_pijao === "menos_1" ? <Aviso tipo="alerta" texto="La inscripción de cédula solo corresponde donde la persona vive realmente (14.8). La app nunca promueve inscripciones." /> : null}
-      <Casilla texto="Quiere recibir información" valor={Boolean(p.interes_info)} onCambio={poner("interes_info")} />
-      {p.interes_info ? <Opciones etiqueta="¿Por dónde quiere recibirla? (puede elegir varios)" multiple opciones={opciones("C-10").filter(([k]) => k !== "ninguno")}
-        valor={(p.canales_preferidos as string[] | undefined) ?? (p.canal_preferido ? [String(p.canal_preferido)] : [])}
-        onCambio={(v) => setP((x) => ({ ...x, canales_preferidos: v as string[], canal_preferido: (v as string[])[0] ?? null }))} /> : null}
-      <Campo etiqueta="Mejor horario para contactarle" value={txt("mejor_horario")} onChangeText={poner("mejor_horario")} />
-      <Opciones etiqueta="¿Quiere ser voluntario o voluntaria?" opciones={[["si", "Sí"], ["no", "No"], ["tal_vez", "Tal vez"]]} valor={txt("voluntario")} onCambio={poner("voluntario")} />
-      <Casilla texto="Podría ser anfitrión de una reunión en su casa" valor={Boolean(p.anfitrion)} onCambio={poner("anfitrion")} />
-      <Opciones etiqueta="Temas de interés" multiple opciones={opciones("C-08")} valor={(p.temas_interes as string[]) ?? []} onCambio={poner("temas_interes")} />
-      {!sostenEnHogar || p.es_sosten ? <Casilla texto="Es el principal sostén del hogar" valor={Boolean(p.es_sosten)} onCambio={poner("es_sosten")} /> : null}
     </Pantalla>
   );
 }

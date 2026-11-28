@@ -115,6 +115,20 @@ export const CATALOGOS = {
   // Puestos de votación de Pijao (0021): los agrega el Director en el panel, copiados de la Divipole de la Registraduría.
   // Empieza vacío a propósito: no se inventan nombres. La app también sugiere los puestos que el equipo ya escribió.
   "C-21": { nombre: "Puestos de votación de Pijao", opciones: [] },
+  // Datos sensibles (0022, decisión 23.1-9 del dueño): solo con la autorización aparte de la persona, cifrados en el
+  // servidor y nunca guardados en el teléfono. Las mismas listas cerradas que acepta el servidor (_sensibles_limpios).
+  "C-22": { nombre: "Discapacidad [SENSIBLE]", opciones: [
+    ["ninguna", "Ninguna"], ["fisica", "Física o de movilidad"], ["visual", "Visual"], ["auditiva", "Auditiva"],
+    ["sordoceguera", "Sordoceguera"], ["intelectual", "Intelectual"], ["psicosocial", "Psicosocial (mental)"],
+    ["multiple", "Múltiple"], ["prefiere_no_decir", "Prefiere no decir"],
+  ] },
+  "C-23": { nombre: "Víctima del conflicto armado [SENSIBLE]", opciones: [
+    ["si", "Sí"], ["no", "No"], ["prefiere_no_decir", "Prefiere no decir"],
+  ] },
+  "C-24": { nombre: "Pertenencia étnica [SENSIBLE]", opciones: [
+    ["ninguna", "Ninguna"], ["indigena", "Indígena"], ["afrocolombiana", "Negra, afrocolombiana o afrodescendiente"],
+    ["raizal", "Raizal"], ["palenquera", "Palenquera"], ["rrom", "Rrom (gitana)"], ["prefiere_no_decir", "Prefiere no decir"],
+  ] },
 } as const satisfies Record<string, Catalogo>;
 
 export type CodigoCatalogo = keyof typeof CATALOGOS;

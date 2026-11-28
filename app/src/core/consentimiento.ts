@@ -17,6 +17,11 @@ export const TEXTO_CORTO =
 export const TEXTO_SENSIBLE =
   "La simpatía política es un dato sensible. Entiendo que no estoy obligado a responder y que puedo retirar mi autorización cuando quiera.";
 
+// 0022 (decisión 23.1-9): discapacidad, víctima del conflicto y pertenencia étnica, con su propia autorización.
+export const TEXTO_SENSIBLES =
+  "La discapacidad, ser víctima del conflicto y la pertenencia étnica son datos sensibles. Entiendo que no estoy obligado a " +
+  "responder, que se guardan cifrados, que solo los ve la dirección de la campaña y que puedo retirar mi autorización cuando quiera.";
+
 export const PROPOSITOS = [
   { clave: "registro_vivienda", etiqueta: "Registrar mi vivienda y los datos de mi hogar", sensible: false },
   { clave: "datos_personales", etiqueta: "Guardar mis datos personales (nombre, documento, contacto)", sensible: false },
@@ -25,6 +30,7 @@ export const PROPOSITOS = [
   { clave: "contacto_sms", etiqueta: "Recibir información de la campaña por SMS", sensible: false },
   { clave: "contacto_correo", etiqueta: "Recibir información de la campaña por correo", sensible: false },
   { clave: "dato_sensible_simpatia", etiqueta: "Registrar mi simpatía (dato sensible, es opcional)", sensible: true },
+  { clave: "datos_sensibles", etiqueta: "Registrar discapacidad, víctima del conflicto o pertenencia étnica (datos sensibles, opcional)", sensible: true },
   { clave: "uso_historia", etiqueta: "Usar mi historia o mi frase en las comunicaciones de la campaña", sensible: false },
 ] as const;
 

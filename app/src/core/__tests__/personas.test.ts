@@ -94,6 +94,31 @@ describe("lista sin señal", () => {
   });
 });
 
+describe("0022: fuera de Pijao, clases y versión del servidor", () => {
+  const { esquemaServidor, lugarPersona } = require("../personas") as typeof import("../personas");
+  it("dice dónde vive quien está fuera de Pijao", () => {
+    expect(lugarPersona({ id: "1", completo: true, propia: true, nombre: "A", fuera_de_pijao: true, vive_en_otra_ciudad: "Bogotá" })).toBe("Vive en Bogotá (fuera de Pijao)");
+    expect(lugarPersona({ id: "1", completo: true, propia: true, nombre: "A", barrio_vereda: "Centro", direccion: "Calle 1" })).toBe("Calle 1 · Centro");
+  });
+  it("lee la versión de la base del servidor (sin dato es 0)", () => {
+    expect(esquemaServidor([{ clave: "esquema_version", valor: 22 }])).toBe(22);
+    expect(esquemaServidor([{ clave: "esquema_version", valor: "22" }])).toBe(22);
+    expect(esquemaServidor([{ clave: "otra", valor: 5 }])).toBe(0);
+  });
+  it("sin señal filtra por clase y nunca por una sensible", () => {
+    const personas = [
+      { id: "a", nombre_visible: "Ana Uno", vivienda_id: null, vive_en_otra_ciudad: "Cali", estado: "activa", sexo: "mujer" },
+      { id: "b", nombre_visible: "Beto Dos", vivienda_id: "v1", estado: "activa", sexo: "hombre" },
+    ];
+    const casas = [{ id: "v1", zona_urbana_rural: "rural" }];
+    const fuera = listaLocal(personas as never, casas, { clase: "vive:fuera" }, null);
+    expect(fuera.map((p) => p.id)).toEqual(["a"]);
+    expect(fuera[0].fuera_de_pijao).toBe(true);
+    expect(listaLocal(personas as never, casas, { clase: "vive:rural" }, null).map((p) => p.id)).toEqual(["b"]);
+    expect(listaLocal(personas as never, casas, { clase: "discapacidad:fisica" }, null)).toEqual([]);
+  });
+});
+
 describe("fechas sin hora", () => {
   it("no corre la fecha de nacimiento un día por la zona horaria", () => {
     const { fechaSinHora } = require("../personas") as typeof import("../personas");

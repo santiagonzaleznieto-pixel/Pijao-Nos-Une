@@ -224,6 +224,15 @@ export interface Fuente {
   sortearVerificaciones(semana: string | null): Promise<{ semana: string; total_visitas: number; sorteadas: number; ya_estaba: boolean }>;
   resultadoVerificacion(id: string, estado: string, notas: string): Promise<void>;
   informeSemanal(semana: string | null): Promise<InformeSemanal>;
+  // 0022: clasificaciones de las personas y datos sensibles (con su autorización; cada consulta queda en la auditoría)
+  clasificaciones(): Promise<ClasificacionesPanel>;
+  sensibles(id: string): Promise<SensiblesPanel>;
+}
+
+export interface ClasificacionesPanel { total: number; sensibles: boolean; clases: Record<string, number> }
+export interface SensiblesPanel {
+  simpatia: string | null; discapacidad: string | null; victima_conflicto: string | null; etnia: string | null;
+  autorizo_simpatia: boolean; autorizo_sensibles: boolean;
 }
 
 export type { EventoHistoria, FiltrosPersonas, PersonaLista, ResumenPersonas };

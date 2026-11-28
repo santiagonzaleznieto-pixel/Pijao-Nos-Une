@@ -11,6 +11,22 @@ import type { Borrador } from "./visita";
 export interface Autorizacion {
   metodo: Metodo | null; registro: boolean; datos: boolean; contacto: boolean; simpatia: boolean; historia: boolean;
   firma: unknown; noVolver: boolean;
+  /** 0022: discapacidad, víctima del conflicto y pertenencia étnica (autorización aparte). */
+  sensibles?: boolean;
+}
+
+/** Campos sensibles de 0022 (C-22, C-23 y C-24). */
+export const CAMPOS_SENSIBLES = ["discapacidad", "victima_conflicto", "etnia"] as const;
+
+export function tieneSensibles(p: Record<string, unknown>): boolean {
+  return CAMPOS_SENSIBLES.some((k) => typeof p[k] === "string" && p[k] !== "");
+}
+
+/** Quita los datos sensibles de una persona (cuando no los autorizó). */
+export function sinSensibles<T extends Record<string, unknown>>(p: T): T {
+  const r: Record<string, unknown> = { ...p };
+  for (const k of CAMPOS_SENSIBLES) delete r[k];
+  return r as T;
 }
 
 /** Aplica lo autorizado en el paso 10 al borrador: consentimientos, simpatía (R-19) y «no volver» (6.3, paso 8). */
@@ -27,9 +43,12 @@ export function aplicarAutorizacion(b: Borrador, aut: Autorizacion, versionTexto
       if (aut.contacto && p.interes_info && proposito) cons.push(nuevoConsentimiento(proposito, aut.metodo, { ...base, personaId: p.id }));
     }
     if (aut.simpatia && p.simpatia && p.simpatia !== "no_registrado") cons.push(nuevoConsentimiento("dato_sensible_simpatia", aut.metodo, { ...base, personaId: p.id }));
+    if (aut.sensibles && tieneSensibles(p)) cons.push(nuevoConsentimiento("datos_sensibles", aut.metodo, { ...base, personaId: p.id }));
     if (aut.historia) cons.push(nuevoConsentimiento("uso_historia", aut.metodo, { ...base, personaId: p.id }));
   }
-  const personas = b.personas.map((p) => (aut.simpatia ? p : { ...p, simpatia: null }));
+  const personas = b.personas
+    .map((p) => (aut.simpatia ? p : { ...p, simpatia: null }))
+    .map((p) => (aut.sensibles ? p : sinSensibles(p)));
   const visita = aut.noVolver ? { ...b.visita, resultado: "pidio_no_ser_visitado" } : b.visita;
   return { ...b, consentimientos: cons, personas, visita };
 }

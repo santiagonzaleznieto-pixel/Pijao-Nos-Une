@@ -5,18 +5,19 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
+import { etiquetaClase, gruposConConteo } from "@/core/clasificaciones";
 import {
-  OPCIONES_VOTA, cedulaVisible, contarFiltros, lugarPersona, sabeDondeVota, textoDondeVota,
+  OPCIONES_VOTA, cedulaVisible, contarFiltros, esquemaServidor, lugarPersona, sabeDondeVota, textoDondeVota,
   type FiltrosPersonas, type PersonaLista, type ResumenPersonas,
 } from "@/core/personas";
 import { useApp } from "@/servicios/contexto";
-import { POR_PAGINA, listarPersonas, resumenPersonas } from "@/servicios/personas";
+import { POR_PAGINA, clasificacionesPersonas, listarPersonas, resumenPersonas, type Clasificaciones } from "@/servicios/personas";
 import {
   Aviso, Avatar, Boton, Buscador, Campo, Cargando, Chip, ItemLista, Opciones, Pantalla, Seccion, Vacio,
 } from "@/ui/componentes";
 import { color, fuente, tl } from "@/ui/tema";
 
-type Rapido = "todas" | "mias" | "sin_puesto" | "vota";
+type Rapido = "todas" | "mias" | "sin_puesto" | "vota" | "fuera";
 /** Opción «Cualquiera» de los filtros (sin valor). */
 const TODOS = "__todos__";
 const sin = (v: string | string[]) => (String(v) === TODOS ? undefined : String(v));
@@ -35,12 +36,18 @@ export default function Personas() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [cargandoMas, setCargandoMas] = useState(false);
   const [resumen, setResumen] = useState<ResumenPersonas | null>(null);
+  // 0022: clasificaciones (todo lo que se pregunta en la visita) y personas que viven fuera de Pijao.
+  const [verClases, setVerClases] = useState(false);
+  const [clases, setClases] = useState<Clasificaciones | null>(null);
+  const [grupo, setGrupo] = useState<string | null>(null);
+  const [conFuera, setConFuera] = useState(false);
   const pedido = useRef(0);
 
   const entorno = { almacen: app.almacen, conectado: app.conectado, practica: app.practica, usuarioId: app.usuarioId };
   const todos: FiltrosPersonas = {
     ...filtros, texto,
-    ...(rapido === "mias" ? { mias: true } : rapido === "sin_puesto" ? { sin_puesto: true } : rapido === "vota" ? { vota: "si" as const } : {}),
+    ...(rapido === "mias" ? { mias: true } : rapido === "sin_puesto" ? { sin_puesto: true } : rapido === "vota" ? { vota: "si" as const }
+      : rapido === "fuera" && !filtros.clase ? { clase: "vive:fuera" } : {}),
   };
   const clave = JSON.stringify(todos);
 
@@ -68,6 +75,26 @@ export default function Personas() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.conectado, app.practica, app.version]);
 
+  useEffect(() => {
+    let vivo = true;
+    app.almacen.listar("configuracion").then((c) => { if (vivo) setConFuera(esquemaServidor(c) >= 22); });
+    return () => { vivo = false; };
+  }, [app.almacen, app.version]);
+
+  useEffect(() => {
+    if (!verClases) return;
+    let vivo = true;
+    clasificacionesPersonas(entorno).then((c) => { if (vivo) setClases(c); });
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verClases, app.conectado, app.practica, app.version]);
+
+  function elegirClase(clase: string) {
+    setFiltros({ ...filtros, clase });
+    setRapido("todas");
+    setVerClases(false);
+  }
+
   async function verMas() {
     setCargandoMas(true);
     await cargar(filas?.length ?? 0);
@@ -87,9 +114,23 @@ export default function Personas() {
         <Chip texto="Las que registré" activo={rapido === "mias"} onPress={() => setRapido("mias")} />
         <Chip texto="Sin puesto" activo={rapido === "sin_puesto"} onPress={() => setRapido("sin_puesto")} />
         <Chip texto="Votan en Pijao" activo={rapido === "vota"} onPress={() => setRapido("vota")} />
+        <Chip texto="Fuera de Pijao" activo={rapido === "fuera"} onPress={() => { setRapido("fuera"); setFiltros({ ...filtros, clase: undefined }); }} />
+        <Chip texto="Clasificar" activo={verClases} onPress={() => { setVerClases(!verClases); setVerFiltros(false); }} />
         <Chip texto={nFiltros ? `Filtros · ${nFiltros}` : "Más filtros"} activo={verFiltros || nFiltros > 0}
           onPress={() => { setBorrador(filtros); setVerFiltros(!verFiltros); }} />
       </ScrollView>
+
+      {verClases ? <PanelClases clases={clases} grupo={grupo} alGrupo={setGrupo} alElegir={elegirClase} /> : null}
+
+      {filtros.clase ? (
+        <Seccion titulo="Clasificación" accion={<Boton texto="Quitar" variante="suave" onPress={() => setFiltros({ ...filtros, clase: undefined })} />}>
+          <Text style={{ fontFamily: fuente.textoMedio, fontSize: tl(15), color: color.texto, paddingVertical: 6 }}>{etiquetaClase(filtros.clase)}</Text>
+        </Seccion>
+      ) : null}
+
+      {rapido === "fuera" && conFuera ? (
+        <Boton texto="Registrar persona que vive fuera de Pijao" variante="contorno" icono="mas" onPress={() => router.push("/persona/nueva")} />
+      ) : null}
 
       {verFiltros ? (
         <Seccion titulo="Filtros">
@@ -119,7 +160,7 @@ export default function Personas() {
         </Seccion>
       ) : null}
 
-      {resumen && resumen.puestos.length && !verFiltros && !texto && rapido === "todas" && !nFiltros ? (
+      {resumen && resumen.puestos.length && !verFiltros && !verClases && !texto && rapido === "todas" && !nFiltros ? (
         <Seccion titulo="Por puesto de votación">
           {resumen.puestos.slice(0, 6).map((p, i) => (
             <ItemLista key={p.puesto} titulo={p.puesto} ultimo={i === Math.min(5, resumen.puestos.length - 1)}
@@ -145,7 +186,36 @@ export default function Personas() {
       {filas && filas.length >= POR_PAGINA && filas.length >= total && !local ? (
         <Text style={{ fontFamily: fuente.texto, fontSize: tl(13), color: color.textoSuave, textAlign: "center" }}>Esas son todas.</Text>
       ) : null}
+      {conFuera && rapido !== "fuera" ? (
+        <Boton texto="Registrar persona que vive fuera de Pijao" variante="suave" icono="mas" onPress={() => router.push("/persona/nueva")} />
+      ) : null}
     </Pantalla>
+  );
+}
+
+/** Lista de clasificación: primero el tema (sexo, edad, discapacidad…) y después cuántas personas hay en cada opción. */
+function PanelClases({ clases, grupo, alGrupo, alElegir }: {
+  clases: Clasificaciones | null; grupo: string | null; alGrupo: (g: string) => void; alElegir: (clase: string) => void;
+}) {
+  if (!clases) return <Cargando texto="Contando…" />;
+  const grupos = gruposConConteo(clases.clases, clases.sensibles);
+  if (!grupos.length) return <Vacio icono="personas" titulo="Todavía no hay personas para clasificar" texto="Cuando el equipo registre personas, aparecen aquí por grupos." />;
+  const actual = grupos.find((g) => g.campo === grupo) ?? grupos[0];
+  return (
+    <Seccion titulo="Clasificar a las personas">
+      <View style={{ gap: 12, paddingVertical: 6 }}>
+        {clases.local ? <Aviso tipo="alerta" icono="sinsenal" texto="Sin señal: se cuentan las personas guardadas en este teléfono, sin los datos sensibles." /> : null}
+        <Opciones etiqueta="¿Por qué quiere clasificar?" lista opciones={grupos.map((g) => [g.campo, g.sensible ? `${g.titulo} [SENSIBLE]` : g.titulo] as const)}
+          valor={actual.campo} onCambio={(v) => alGrupo(String(v))} />
+        {actual.sensible ? <Aviso tipo="info" icono="candado" texto="Dato sensible: solo lo ven el Director, el Administrador y quien tiene el permiso O-02. Cada consulta queda registrada." /> : null}
+        <View>
+          {actual.opciones.map((o, i) => (
+            <ItemLista key={o.clase} titulo={o.texto} detalle={`${o.n.toLocaleString("es-CO")} ${o.n === 1 ? "persona" : "personas"}`}
+              ultimo={i === actual.opciones.length - 1} onPress={() => alElegir(o.clase)} />
+          ))}
+        </View>
+      </View>
+    </Seccion>
   );
 }
 

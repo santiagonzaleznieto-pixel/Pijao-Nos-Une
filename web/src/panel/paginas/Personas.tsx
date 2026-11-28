@@ -1,11 +1,16 @@
 // Personas (0021): todas las personas registradas, con búsqueda, filtros, dónde vota y la historia de cada una. El
 // servidor decide qué se ve (el Director y el Administrador, todo) y deja cada consulta en la auditoría. La consulta del
 // puesto en la Registraduría pide «No soy un robot»: se abre en otra pestaña y aquí se guarda lo encontrado.
+// 0022: clasificación por todo lo que se pregunta en la visita (también los datos sensibles, con su autorización) y las
+// personas que viven fuera de Pijao (sin casa en el mapa).
 import { Fragment, useState } from "react";
+import { etiqueta } from "@nucleo/catalogos";
+import { etiquetaClase, gruposConConteo } from "@nucleo/clasificaciones";
 import {
   URL_REGISTRADURIA, cedulaVisible, codigoPredio, contarFiltros, errorMesa, fechaSinHora, numeroPredio, telefonoVisible, textoDondeVota,
   type FiltrosPersonas, type PersonaLista,
 } from "@nucleo/personas";
+import type { SensiblesPanel } from "../datos/tipos";
 import { fechaHora } from "../../logica/utiles";
 import { Aviso, Chip, Encabezado, Estado, useAccion, useCarga, usePanel } from "../ui";
 
@@ -19,6 +24,8 @@ export function Personas() {
   const [abierta, setAbierta] = useState<string | null>(null);
   const lista = useCarga(() => fuente.personas(filtros, desde), [fuente, filtros, desde]);
   const resumen = useCarga(() => fuente.resumenPersonas(), [fuente]);
+  const clases = useCarga(() => fuente.clasificaciones(), [fuente]);
+  const [grupo, setGrupo] = useState<string>("");
   const aplicar = (f: FiltrosPersonas) => { setFiltros(f); setDesde(0); setAbierta(null); };
   const r = resumen.datos;
 
@@ -34,6 +41,36 @@ export function Personas() {
           <div className="tarjeta"><div className="suave">Votan en Pijao</div><div className="cifra">{r.vota.si.toLocaleString("es-CO")}</div>
             <div className="suave pequeno">{r.vota.no} en otro municipio · {r.vota.sin_dato} sin dato</div></div>
         </div>
+      )}
+
+      {clases.datos && (() => {
+        const grupos = gruposConConteo(clases.datos.clases, clases.datos.sensibles);
+        if (!grupos.length) return null;
+        const actual = grupos.find((g) => g.campo === grupo) ?? grupos[0];
+        return (
+          <div className="tarjeta" style={{ marginBottom: 12 }}>
+            <h2 style={{ marginTop: 0 }}>Clasificar a las personas</h2>
+            <div className="fila-form" style={{ flexWrap: "wrap", alignItems: "end" }}>
+              <div><label htmlFor="pf-grupo">Por</label>
+                <select id="pf-grupo" value={actual.campo} onChange={(e) => setGrupo(e.target.value)}>
+                  {grupos.map((g) => <option key={g.campo} value={g.campo}>{g.titulo}{g.sensible ? " [SENSIBLE]" : ""}</option>)}
+                </select></div>
+            </div>
+            {actual.sensible && <p className="suave pequeno">Dato sensible: solo con la autorización de la persona. Cada consulta queda en la auditoría.</p>}
+            <div className="acciones" style={{ flexWrap: "wrap", marginTop: 8 }}>
+              {actual.opciones.map((o) => (
+                <button key={o.clase} type="button" className={filtros.clase === o.clase ? "boton" : "boton secundario"}
+                  onClick={() => { const f = { ...filtros, clase: o.clase }; setBorrador(f); aplicar(f); }}>
+                  {o.texto} · {o.n.toLocaleString("es-CO")}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+      {filtros.clase && (
+        <p>Clasificación: <strong>{etiquetaClase(filtros.clase)}</strong>{" "}
+          <button type="button" className="enlace" onClick={() => { const f = { ...filtros, clase: undefined }; setBorrador(f); aplicar(f); }}>Quitar</button></p>
       )}
 
       <datalist id="puestos-sugeridos">{(r?.sugeridos ?? []).map((s) => <option key={s} value={s} />)}</datalist>
@@ -90,7 +127,7 @@ export function Personas() {
                           <td><strong>{p.nombre}</strong>{p.estado === "no_contactar" ? <> <Chip nivel="critico">No contactar</Chip></> : null}</td>
                           <td>{cedulaVisible(p) ?? "—"}</td>
                           <td>{telefonoVisible(p) ?? "—"}</td>
-                          <td>{[p.barrio_vereda, p.direccion || p.nombre_finca].filter(Boolean).join(" · ") || "—"}</td>
+                          <td>{p.fuera_de_pijao ? `Fuera de Pijao${p.vive_en_otra_ciudad ? ` · ${p.vive_en_otra_ciudad}` : ""}` : [p.barrio_vereda, p.direccion || p.nombre_finca].filter(Boolean).join(" · ") || "—"}</td>
                           <td>{numeroPredio(codigoPredio(p.predio)) ?? "—"}</td>
                           <td>{p.completo ? textoDondeVota(p) : "—"}</td>
                           <td>{p.registrado_por ?? "—"}</td>
@@ -141,6 +178,8 @@ function Detalle({ p, recargar }: { p: PersonaLista; recargar: () => void }) {
   const [puesto, setPuesto] = useState(p.puesto_votacion ?? "");
   const [mesa, setMesa] = useState(p.mesa_votacion ?? "");
   const errMesa = errorMesa(mesa);
+  const [sens, setSens] = useState<SensiblesPanel | null>(null);
+  const verSens = useAccion();
   if (!p.completo) return <p className="suave">De esta persona solo se ve el nombre y la vereda.</p>;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, padding: "8px 0" }}>
@@ -152,11 +191,28 @@ function Detalle({ p, recargar }: { p: PersonaLista; recargar: () => void }) {
         {p.telefono2 && <><dt>Otro teléfono</dt><dd>{p.telefono2}</dd></>}
         <dt>Correo</dt><dd>{p.correo ?? "Sin registrar"}</dd>
         <dt>Autorizó contacto</dt><dd>{p.contacto_autorizado ? "Sí" : "No"}</dd>
-        <dt>Dirección</dt><dd>{[p.direccion, p.complemento].filter(Boolean).join(" ") || p.nombre_finca || "Sin registrar"}</dd>
-        <dt>Vereda o barrio</dt><dd>{p.barrio_vereda ?? "Sin registrar"}</dd>
-        <dt>Predio (IGAC)</dt><dd>{codigoPredio(p.predio) ?? "Sin predio asociado"}</dd>
-        <dt>Última visita</dt><dd>{p.ultima_visita ? fechaHora(p.ultima_visita) : "Sin visitas"}</dd>
+        {p.fuera_de_pijao ? <>
+          <dt>Dónde vive</dt><dd>{p.vive_en_otra_ciudad ?? "Fuera de Pijao"} (fuera de Pijao: no sale en el mapa)</dd>
+        </> : <>
+          <dt>Dirección</dt><dd>{[p.direccion, p.complemento].filter(Boolean).join(" ") || p.nombre_finca || "Sin registrar"}</dd>
+          <dt>Vereda o barrio</dt><dd>{p.barrio_vereda ?? "Sin registrar"}</dd>
+          <dt>Predio (IGAC)</dt><dd>{codigoPredio(p.predio) ?? "Sin predio asociado"}</dd>
+          <dt>Última visita</dt><dd>{p.ultima_visita ? fechaHora(p.ultima_visita) : "Sin visitas"}</dd>
+        </>}
         <dt>Registró</dt><dd>{p.registrado_por ?? "—"}{p.creado_en ? ` · ${fechaHora(p.creado_en)}` : ""}</dd>
+        <dt>Datos sensibles</dt>
+        <dd>
+          {sens ? <>
+            Simpatía: {sens.simpatia ? etiqueta("C-09", sens.simpatia, sens.simpatia) : "sin registrar"}<br />
+            Discapacidad: {sens.discapacidad ? etiqueta("C-22", sens.discapacidad, sens.discapacidad) : "sin registrar"}<br />
+            Víctima del conflicto: {sens.victima_conflicto ? etiqueta("C-23", sens.victima_conflicto, sens.victima_conflicto) : "sin registrar"}<br />
+            Pertenencia étnica: {sens.etnia ? etiqueta("C-24", sens.etnia, sens.etnia) : "sin registrar"}
+          </> : (
+            <button type="button" className="enlace" disabled={verSens.ocupado}
+              onClick={() => void verSens.ejecutar(async () => { setSens(await fuente.sensibles(p.id)); })}>Ver (queda registrado en la auditoría)</button>
+          )}
+          {verSens.error && <Aviso tipo="error">{verSens.error}</Aviso>}
+        </dd>
       </dl>
       <div>
         <h3 style={{ marginTop: 0 }}>Dónde vota</h3>

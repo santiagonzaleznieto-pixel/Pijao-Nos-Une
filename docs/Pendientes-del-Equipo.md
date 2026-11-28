@@ -22,7 +22,7 @@ Se hacen a su ritmo, pero las marcadas con ⏰ tienen fecha. Cuando termine una,
   4. Avísele a Claude: él ajusta la plantilla del correo para que muestre el código.
 - [x] ~~Verificación en dos pasos~~: se quitó por decisión del dueño (18 de noviembre de 2026, migración 0020). Se entra al panel y a la app solo con correo y contraseña.
 - [ ] **Llaves de firma del APK** (`docs/Entrega-y-Firma.md` §1). Hay que crear las dos llaves en el computador del Administrador y cargarlas como secretos en GitHub (Settings → Secrets → Actions). Sin ellas, cada versión de la app sale firmada con una llave de prueba, y cambiar de llave después obliga a desinstalar la app. Desinstalar borra las visitas que no se han enviado.
-- [ ] **Segundo custodio de las llaves.** Una persona de confianza guarda una copia fuera de línea de las llaves y sus contraseñas: una USB cifrada y las contraseñas en papel.
+- [ ] **Segundo custodio de las llaves: el Director** (decisión 23.1-19). Guarda una copia fuera de línea de las llaves y sus contraseñas: una USB cifrada y las contraseñas en papel, en sobre sellado.
 - [ ] **Respaldos nocturnos** (`docs/Entrega-y-Firma.md` §4). El plan gratuito de Supabase no los incluye.
   1. Una vez, en el computador del Administrador: `powershell -ExecutionPolicy Bypass -File tools/respaldo.ps1 -Configurar`. Pide la cadena de conexión y la clave `service_role`, que nunca se suben a GitHub.
   2. Programe la tarea nocturna en el Programador de tareas de Windows.
@@ -48,7 +48,15 @@ Se hacen a su ritmo, pero las marcadas con ⏰ tienen fecha. Cuando termine una,
 
 ### 3. Decisiones de la campaña
 
-- [ ] ⏰ **Decisiones de la sección 23.1**, con fecha límite del 30 de noviembre de 2026. La 23.1-1 ya está tomada: partido o coalición.
+- [x] **Decisiones de la sección 23.1** (28 de noviembre de 2026):
+  - 3 · equipo: voluntarios **y** contratados;
+  - 4 · tamaño: unas 30 personas en la prueba y antes de empezar la campaña; después, muchas más (sin cifra todavía); solo Android;
+  - 9 · datos sensibles: **sí** se guardan (discapacidad, víctima del conflicto, pertenencia étnica), con su autorización aparte, cifrados y solo para la dirección;
+  - 13 · suplente del Administrador: **el Director**;
+  - 14 · inicio de las visitas: **ya empezaron**; la frase es «Pijao nos une»;
+  - 15 · pijaenses que viven en otra ciudad y votan en Pijao: **sí** se registran, solo en Personas (no en el mapa), con su propia clasificación;
+  - 19 · segundo custodio de las llaves: **el Director**;
+  - ya tomadas en la práctica: 1 (partido o coalición), 5, 16 y 18 (mapa propio sin conexión con calles y predios del IGAC), 8 (qué ve cada quien, 23 de noviembre), 11 (sin dominio propio), 12 (cero pesos al mes) y 17 (la app actual).
 - [ ] ⏰ **Decisión 23.1-2, gerente de campaña:** a más tardar el 31 de enero de 2027.
 - [ ] **Con el Director:**
   - revisar los catálogos C-01 a C-20 y la lista de ejes del programa (11.3);
@@ -84,7 +92,7 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
   - el **modo oscuro**, el **modo sol** y la **letra grande** (Más → Perfil y ajustes): la app se recarga sola al cambiarlos;
   - el **ícono nuevo** (grano de café) en la pantalla del teléfono y la **entrada** con el logo.
 - [ ] **Logos en vector** (el mismo punto 4): con ellos Claude saca los colores exactos con cuentagotas, hace la versión horizontal, la de un solo color y la marca de agua, y reemplaza el logo de los materiales.
-- [ ] **Aprobar o cambiar el mensaje de entrada.** Hoy dice «Juntos, casa por casa.». Si quiere otro, escríbalo y Claude lo cambia.
+- [x] **Mensaje de entrada:** el dueño decidió que la frase es «Pijao nos une» (28 de noviembre de 2026). Como el nombre grande ya lo dice, la entrada no repite otra línea.
 - [ ] **Aprobar el ícono de la app** (grano de café con el degradado de la marca sobre azul marino) con el Director y el candidato.
 - [ ] **Fotografías reales de Pijao** tomadas por el equipo (café, montaña, río, pueblo y veredas), con permiso escrito de quien aparezca. Con ellas se arma el tablero de inspiración y las ilustraciones.
 - [ ] **Abogado:** revisar el texto del **volante de privacidad** (`diseno/materiales/volante-privacidad.html`) y el uso de la marca, el logo y el nombre del candidato en el carnet y los materiales (23.2-18).
@@ -116,7 +124,13 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
 
 - [x] **Migración 0021** (Personas, dónde vota, repetidos, verificación por llamada e informe semanal): aplicada y verificada en producción el 28 de noviembre de 2026. El primer sorteo y el primer informe semanal llegan solos el lunes 30 de noviembre a las 7 a. m.
 - [ ] **Llenar los puestos de votación de Pijao** en el panel: Configuración → Catálogos → «C-21 · Puestos de votación de Pijao». Copiarlos de la Divipole de la Registraduría (nombre del puesto como aparece allí). Así el equipo los elige de una lista en vez de escribirlos.
-- [ ] **Instalar la 0.20.0** desde el mismo enlace fijo y probar: el número de cada predio en el mapa (acercando), la pestaña Personas, y «Dónde vota» con una persona de prueba.
+- [x] **Instalar la 0.20.0** y probarla: el dueño confirmó el 28 de noviembre que «todo quedó perfecto».
+
+### 10. Personas fuera de Pijao, datos sensibles y clasificaciones (app 0.21.0)
+
+- [ ] **Autorizar la migración 0022.** Ya está probada en GitHub. Hasta que se aplique, la app 0.21.0 esconde lo nuevo (no envía nada que el servidor rechace).
+- [ ] **Instalar la 0.21.0 encima de la anterior** desde el enlace fijo y probar: Personas → «Clasificar», «Fuera de Pijao» → «Registrar persona que vive fuera de Pijao», y en una visita el paso «Datos sensibles» con la autorización (f).
+- [ ] **Abogado:** revisar el texto de la autorización de datos sensibles (discapacidad, víctima del conflicto y pertenencia étnica) y el registro por llamada de quienes viven fuera de Pijao.
 
 ### Lo que Claude ya dejó hecho o hace sin usted
 

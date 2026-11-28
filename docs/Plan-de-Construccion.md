@@ -647,7 +647,7 @@ El sistema de diseño está publicado y las 53 pantallas están diseñadas con t
 | 3.6 Escucha | 🟡 | Panel «Necesidades» por eje con su recorrido (C-19). **Falta:** banco de propuestas, programa versionado, historias y encuestas (lo público queda para la página de la campaña) |
 | 3.9 Incidentes | ✅ App y panel | Reporte confidencial desde la app (sin señal también) y revisión en el panel |
 | 3.10 Ayuda | ✅ App | P-45 con preguntas frecuentes, reportar un error y novedades |
-| 3.11 Persona | 🟡 | **Cumpleañeros de hoy** (0018); pestaña **Personas** con filtros, **dónde vota** (puesto y mesa) e **historia completa** de cada persona (0021). **Falta:** cumpleaños de la semana |
+| 3.11 Persona | 🟡 | **Cumpleañeros de hoy** (0018); pestaña **Personas** con filtros, **dónde vota** (puesto y mesa) e **historia completa** de cada persona (0021); **clasificación** por todo lo que se pregunta en la visita, **personas fuera de Pijao** y **datos sensibles** con su autorización (0022). **Falta:** cumpleaños de la semana |
 | Visitas (pedidos del dueño) | ✅ | Más necesidades, una sola pregunta, finca solo en rural, sostén sin «Relación» y sin repetir, fechas con listas y edad, varios canales, contratista del Estado, sin «Dirección errónea», retomar la visita sin terminar |
 | Servidor | ✅ En producción | Migraciones **0018** (cumpleaños, canales, sostén, panel de seguridad, incidentes y necesidades) y **0019** (eventos), aplicadas el 10 de noviembre; **0020** (acceso simplificado) el 22 y **0021** (personas, dónde vota, repetidos, verificación por llamada e informe semanal) el 28. Todas probadas en GitHub, autorizadas por el dueño y verificadas en producción |
 
@@ -995,7 +995,7 @@ El sistema de diseño está publicado y las 53 pantallas están diseñadas con t
 
 - **Separar los datos por campaña para reutilizar el sistema** (Apéndice B-12). El documento lo deja para el futuro.
 - **Funciones descartadas en 25.5:** transporte de votantes, seguimiento de la intención de voto individual, perfiles automáticos con inteligencia artificial y cruce con bases externas de personas.
-- **Datos ampliados sensibles**, como la discapacidad en el hogar (23.1-9), salvo que el Director y el abogado decidan otra cosa.
+- ~~Datos ampliados sensibles~~: el dueño decidió guardarlos (23.1-9, 28 de noviembre de 2026). Migración 0022: discapacidad, víctima del conflicto y pertenencia étnica, con autorización aparte, cifrados y solo para la dirección.
 - **Versión para iOS:** fuera del alcance por costo (cuenta de Apple de US$ 99 al año).
 - **Servicios de pago:** cualquier servicio con suscripción, pago por uso o tarjeta obligatoria (ver `docs/Analisis-Costo-Cero.md`).
 
@@ -1090,7 +1090,7 @@ Todos se revisan con el Director y se cargan en la F1 (bloque 1.0) y se editan e
 
 | Decisión | Se toma en | Fecha límite |
 |---|---|---|
-| 1 forma de inscripción · 3 vinculación · 4 tamaño del equipo y teléfonos · 5 mapas · 8 visibilidad · 9 datos ampliados · 11 dominio · 12 presupuesto · 13 suplente · 14 inicio del campo · 15 alcance geográfico · 16 cartografía · 17 tecnología · 18 mapa sin conexión · 19 custodio | F1 | 30 de noviembre de 2026 |
+| 1 forma de inscripción · 3 vinculación · 4 tamaño del equipo y teléfonos · 5 mapas · 8 visibilidad · 9 datos ampliados · 11 dominio · 12 presupuesto · 13 suplente · 14 inicio del campo · 15 alcance geográfico · 16 cartografía · 17 tecnología · 18 mapa sin conexión · 19 custodio | F1 | 30 de noviembre de 2026 · **todas tomadas el 28 de noviembre** (ver `docs/Pendientes-del-Equipo.md` §3) |
 | 2 gerente de campaña | F1 | 31 de enero de 2027 |
 | 20 precarga de edificaciones | F3 | 15 de marzo de 2027 |
 | 7 ranking · 10 programa público | F3 | 30 de abril de 2027 |

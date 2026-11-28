@@ -30,6 +30,28 @@ function visitaCompleta(): Borrador {
   return b;
 }
 
+describe("0022: datos sensibles en la visita", () => {
+  const { aplicarAutorizacion } = require("../envio") as typeof import("../envio");
+  const { borradorVacio } = require("../visita") as typeof import("../visita");
+  const base = () => {
+    const b = borradorVacio("u1", { lat: 4.33, lng: -75.7 });
+    b.personas = [{ id: "p1", primer_nombre: "Rosa", primer_apellido: "Uno", discapacidad: "auditiva", etnia: "ninguna" }, { id: "p2", primer_nombre: "Hugo", primer_apellido: "Dos" }];
+    return b;
+  };
+  const aut = { metodo: "verbal" as const, registro: true, datos: true, contacto: false, simpatia: false, historia: false, firma: null, noVolver: false };
+  it("con su autorización, una autorización «datos_sensibles» solo para quien dio datos sensibles", () => {
+    const r = aplicarAutorizacion(base(), { ...aut, sensibles: true }, "v1");
+    expect(r.consentimientos.filter((c) => c.proposito === "datos_sensibles").map((c) => c.persona_id)).toEqual(["p1"]);
+    expect(r.personas[0].discapacidad).toBe("auditiva");
+  });
+  it("sin su autorización, los datos sensibles no viajan", () => {
+    const r = aplicarAutorizacion(base(), { ...aut, sensibles: false }, "v1");
+    expect(r.consentimientos.some((c) => c.proposito === "datos_sensibles")).toBe(false);
+    expect("discapacidad" in r.personas[0]).toBe(false);
+    expect("etnia" in r.personas[0]).toBe(false);
+  });
+});
+
 describe("autorizaciones del paso 10", () => {
   test("se crean para la vivienda y para cada persona", () => {
     const b = aplicarAutorizacion(visitaCompleta(), autVerbal, "v1-borrador", ahora);
