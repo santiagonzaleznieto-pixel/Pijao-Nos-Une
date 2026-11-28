@@ -142,11 +142,13 @@ powershell -ExecutionPolicy Bypass -File tools/respaldo.ps1 -Configurar
 ```
 
    Guarda, cifradas para su usuario de Windows, la cadena de conexión, la clave `service_role` y la frase del respaldo.
-2. Programe la tarea cada noche en el **Programador de tareas de Windows** con el comando:
+2. Déjelo programado cada noche (11 p. m.; si el computador estaba apagado, corre al prenderlo):
 
 ```bash
-powershell -ExecutionPolicy Bypass -File tools/respaldo.ps1
+powershell -ExecutionPolicy Bypass -File tools/respaldo.ps1 -Programar
 ```
+
+   Necesita `pg_dump` (herramientas de línea de comandos de PostgreSQL 17, gratuitas) o Docker Desktop.
 
 3. Cada semana, copie la carpeta `Documentos\PijaoRespaldos` a una USB guardada aparte.
 4. Cada mes, pruebe la restauración: descifre el archivo y restaure `base.dump` en el Supabase local de Docker.

@@ -10,16 +10,33 @@ NUNCA suba estos respaldos a GitHub: el repositorio es público.
 
 Uso:
   powershell -ExecutionPolicy Bypass -File tools\respaldo.ps1 -Configurar     (una vez: guarda las credenciales cifradas para su usuario de Windows)
-  powershell -ExecutionPolicy Bypass -File tools\respaldo.ps1                  (respaldo; programarlo cada noche en el Programador de tareas)
+  powershell -ExecutionPolicy Bypass -File tools\respaldo.ps1 -Programar      (una vez: deja el respaldo programado cada noche a las 11 p. m.)
+  powershell -ExecutionPolicy Bypass -File tools\respaldo.ps1                  (un respaldo ahora mismo)
   powershell -ExecutionPolicy Bypass -File tools\respaldo.ps1 -Descifrar <archivo.cifrado>   (para restaurar)
+
+Para la base usa pg_dump si está instalado (herramientas de línea de comandos de PostgreSQL 17, gratuitas) y, si no, la
+imagen gratuita postgres:17 de Docker.
 #>
 param(
   [switch]$Configurar,
+  [switch]$Programar,
   [string]$Descifrar,
   [string]$Destino = "$env:USERPROFILE\Documents\PijaoRespaldos"
 )
 $ErrorActionPreference = "Stop"
 $archivoCred = Join-Path $env:APPDATA "PijaoNosUne\respaldo.cred"
+
+if ($Programar) {
+  # Tarea de Windows del usuario actual: cada noche a las 11 p. m.; si el computador estaba apagado, corre al prenderlo.
+  $accion = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+  $cuando = New-ScheduledTaskTrigger -Daily -At 11pm
+  $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -RunOnlyIfNetworkAvailable
+  Register-ScheduledTask -TaskName "Pijao Nos Une - respaldo nocturno" -Action $accion -Trigger $cuando -Settings $ajustes `
+    -Description "Respaldo cifrado de la base y las fotos de Pijao Nos Une (tools\respaldo.ps1)" -Force | Out-Null
+  Write-Host "Listo: el respaldo corre cada noche a las 11 p. m. y queda en $Destino."
+  Write-Host "Cada semana copie esa carpeta a una USB que se guarde en otro lugar."
+  exit 0
+}
 
 function Proteger([string]$t) { ConvertTo-SecureString $t -AsPlainText -Force | ConvertFrom-SecureString }
 function Revelar([string]$t) {
@@ -61,7 +78,7 @@ if ($Configurar) {
   $cla = Read-Host "Frase para cifrar los respaldos (guárdela también en papel, fuera de línea)"
   @{ db = (Proteger $url); api = (Proteger $api); srv = (Proteger $srv); clave = (Proteger $cla) } |
     ConvertTo-Json | Set-Content -Encoding utf8 $archivoCred
-  Write-Host "Listo. Programe 'tools\respaldo.ps1' cada noche en el Programador de tareas de Windows."
+  Write-Host "Listo. Ahora deje el respaldo programado cada noche con:  tools\respaldo.ps1 -Programar"
   exit 0
 }
 
@@ -83,7 +100,13 @@ New-Item -ItemType Directory -Force $tmp, $Destino | Out-Null
 # 1) Base de datos
 Write-Host "Respaldando la base..."
 $db = Revelar $cred.db
-docker run --rm -e "PGCONN=$db" -v "${tmp}:/salida" postgres:17 sh -c 'pg_dump "$PGCONN" -Fc --no-owner -f /salida/base.dump'
+if (Get-Command pg_dump -ErrorAction SilentlyContinue) {
+  & pg_dump $db -Fc --no-owner -f (Join-Path $tmp "base.dump")
+} elseif (Get-Command docker -ErrorAction SilentlyContinue) {
+  docker run --rm -e "PGCONN=$db" -v "${tmp}:/salida" postgres:17 sh -c 'pg_dump "$PGCONN" -Fc --no-owner -f /salida/base.dump'
+} else {
+  throw "Falta pg_dump: instale las herramientas de línea de comandos de PostgreSQL 17 (gratis) o Docker Desktop."
+}
 if ($LASTEXITCODE -ne 0) { throw "pg_dump falló" }
 
 # 2) Archivos del almacenamiento

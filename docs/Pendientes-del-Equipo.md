@@ -25,7 +25,7 @@ Se hacen a su ritmo, pero las marcadas con ⏰ tienen fecha. Cuando termine una,
 - [ ] **Segundo custodio de las llaves: el Director** (decisión 23.1-19). Guarda una copia fuera de línea de las llaves y sus contraseñas: una USB cifrada y las contraseñas en papel, en sobre sellado.
 - [ ] **Respaldos nocturnos** (`docs/Entrega-y-Firma.md` §4). El plan gratuito de Supabase no los incluye.
   1. Una vez, en el computador del Administrador: `powershell -ExecutionPolicy Bypass -File tools/respaldo.ps1 -Configurar`. Pide la cadena de conexión y la clave `service_role`, que nunca se suben a GitHub.
-  2. Programe la tarea nocturna en el Programador de tareas de Windows.
+  2. Déjelo programado cada noche con `powershell -ExecutionPolicy Bypass -File tools/respaldo.ps1 -Programar` (11 p. m.; necesita `pg_dump` de PostgreSQL 17 o Docker Desktop, gratuitos).
   3. Cada semana, copie la carpeta a una USB guardada aparte.
 
 ### 2. Abogado (antes del piloto del 1 de febrero de 2027)
