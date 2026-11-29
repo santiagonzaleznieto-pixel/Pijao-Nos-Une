@@ -135,7 +135,7 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
 
 ### 11. Mapa del equipo en terreno y alertas de seguridad (app 0.23.0)
 
-- [ ] **Autorizar la migración 0024** (mapa del equipo en jornada, recorrido de hoy y alertas de terreno). Está probada en GitHub. Mientras no se aplique, el mapa del equipo igual funciona con la última ubicación de cada persona, pero sin pareja, sin hora de regreso, sin recorrido y sin alertas automáticas.
+- [x] **Migración 0024 aplicada y verificada en producción el 29 de noviembre de 2026** (mapa del equipo en jornada, recorrido de hoy y alertas de terreno). La vigilancia de alertas corre sola cada 5 minutos.
 - [ ] **Instalar la 0.23.0** en dos teléfonos: en uno (colaborador) iniciar la jornada, decir si va en pareja, bloquear el teléfono y caminar unos minutos; en el otro (Director o Administrador) abrir **Mapa → Equipo en jornada** y ver el punto moverse. Al iniciar la jornada, el teléfono del colaborador muestra el aviso fijo «Jornada activa»: si no aparece, revisar que la app tenga permiso de ubicación y de notificaciones.
 - [ ] **Definir quién atiende las alertas de terreno** («No ha regresado», «Sin señales», «En terreno de noche»): llegan al Director y al Administrador en la app (con la app abierta) y en el panel (franja naranja). Los tiempos se pueden cambiar: 20 minutos después de la hora de regreso, 2 h 15 min sin señales y de 9 p. m. a 5 a. m.
 - [ ] **Abogado:** revisar que el equipo sepa (en los acuerdos de ingreso) que durante la jornada su ubicación la ven el Director y el Administrador, también con el teléfono bloqueado, y que fuera de la jornada nadie la ve.
