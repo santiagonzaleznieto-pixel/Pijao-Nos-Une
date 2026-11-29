@@ -79,13 +79,18 @@ select pg_temp.afirmar((select count(*) = 2 from public.alertas_terreno where ti
                          and usuario_id in ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c2')),
                        '0024: la jornada de noche avisa una vez por persona');
 
--- El Director ve el mapa del equipo, las alertas y el recorrido; atiende la alerta.
+-- El Director ve el mapa del equipo, las alertas y el recorrido; atiende la alerta (su id se toma antes: la tabla de
+-- alertas está cerrada a las cuentas y solo se lee por las funciones).
+select id as alerta_beto from public.alertas_terreno
+ where usuario_id = '00000000-0000-0000-0000-0000000000c2' and tipo = 'sin_senales' \gset
+select pg_temp.afirmar(not has_table_privilege('authenticated', 'public.alertas_terreno', 'select'),
+                       '0024: ninguna cuenta lee la tabla de alertas directamente');
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 set role authenticated;
 create temp table _eq as select public.rpc_equipo_en_terreno() as r;
 create temp table _al as select public.rpc_alertas_terreno() as r;
 create temp table _rec as select public.rpc_recorrido_jornada((select id from public.jornadas where usuario_id = '00000000-0000-0000-0000-0000000000c1' and fin is null)) as r;
-select public.rpc_atender_alerta_terreno((select id from public.alertas_terreno where usuario_id = '00000000-0000-0000-0000-0000000000c2' and tipo = 'sin_senales'));
+select public.rpc_atender_alerta_terreno(:'alerta_beto'::uuid);
 create temp table _todas as select count(*) as n from public.ubicaciones_jornada;
 reset role;
 select pg_temp.afirmar((select exists (select 1 from jsonb_array_elements(r) j where (j ->> 'usuario_id')::uuid = '00000000-0000-0000-0000-0000000000c1'
