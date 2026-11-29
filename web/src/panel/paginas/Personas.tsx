@@ -16,10 +16,16 @@ import { Aviso, Chip, Encabezado, Estado, useAccion, useCarga, usePanel } from "
 
 const POR_PAGINA = 50;
 
-export function Personas() {
+/** `inicial`: filtros en JSON que llegan desde una barra de Estadísticas (por ejemplo {"clase":"sexo:mujer"}). */
+function leerInicial(inicial?: string): FiltrosPersonas {
+  if (!inicial) return {};
+  try { return JSON.parse(decodeURIComponent(inicial)) as FiltrosPersonas; } catch { return {}; }
+}
+
+export function Personas({ inicial }: { inicial?: string } = {}) {
   const { fuente } = usePanel();
-  const [borrador, setBorrador] = useState<FiltrosPersonas>({});
-  const [filtros, setFiltros] = useState<FiltrosPersonas>({});
+  const [borrador, setBorrador] = useState<FiltrosPersonas>(() => leerInicial(inicial));
+  const [filtros, setFiltros] = useState<FiltrosPersonas>(() => leerInicial(inicial));
   const [desde, setDesde] = useState(0);
   const [abierta, setAbierta] = useState<string | null>(null);
   const lista = useCarga(() => fuente.personas(filtros, desde), [fuente, filtros, desde]);

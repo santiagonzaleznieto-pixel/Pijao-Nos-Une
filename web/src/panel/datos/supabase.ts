@@ -337,6 +337,8 @@ export class FuenteSupabase implements Fuente {
   resumenPersonas() { return this.rpc<ResumenPersonas>("rpc_personas_resumen"); }
   // 0022
   clasificaciones() { return this.rpc<ClasificacionesPanel>("rpc_personas_clasificaciones"); }
+  estadisticas(f: { fecha_desde?: string; lugar?: string }) { return this.rpc<import("@nucleo/cifras").Estadisticas>("rpc_estadisticas", { p: f }); }
+  async estadisticasExportadas(f: { fecha_desde?: string; lugar?: string }) { await this.rpc("rpc_estadisticas_exportadas", { p: f }); }
   sensibles(id: string) { return this.rpc<SensiblesPanel>("rpc_persona_sensibles", { p_id: id }); }
   historiaPersona(id: string) { return this.rpc<EventoHistoria[]>("rpc_persona_historia", { p_id: id }); }
   async guardarVotacion(id: string, vota: string | null, puesto: string | null, mesa: string | null) {

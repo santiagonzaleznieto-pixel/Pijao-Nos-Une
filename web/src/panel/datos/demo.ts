@@ -608,6 +608,26 @@ export class FuenteDemo implements Fuente {
     for (const p of this.personasL) for (const c of clasesDemo(p)) clases[c] = (clases[c] ?? 0) + 1;
     return { total: this.personasL.length, sensibles: true, clases };
   }
+  async estadisticas(f: { fecha_desde?: string; lugar?: string }) {
+    await espera();
+    const personas = this.personasL.filter((p) => !f.lugar || (f.lugar === "fuera" ? p.fuera_de_pijao : !p.fuera_de_pijao && p.zona_urbana_rural === f.lugar));
+    const clases: Record<string, number> = {};
+    for (const p of personas) for (const c of clasesDemo(p)) clases[c] = (clases[c] ?? 0) + 1;
+    const puestos = [...new Set(personas.map((p) => p.puesto_votacion).filter(Boolean) as string[])]
+      .map((puesto) => ({ puesto, personas: personas.filter((p) => p.puesto_votacion === puesto).length, mesas: [] as { mesa: string; personas: number }[] }));
+    return {
+      alcance: "campana" as const, sensibles: true, personas: personas.length, clases, viviendas: 24, viviendas_con_predio: 10,
+      vclases: { "vestado:visitada_conversacion": 15, "vestado:visitada_sin_contacto": 6, "vestado:requiere_seguimiento": 3, "vsin:internet": 9, "vsin:gas": 5, "vsin:alcantarillado": 7, "ntema:vias_movilidad": 8, "ntema:salud": 4, "vzona:urbana": 12, "vzona:rural": 12 },
+      hogares: { total: 25, personas: 81, menores: { "0-5": 9, "6-12": 12, "13-17": 8 }, jefatura_femenina: 9, con_mascotas: 14, familiares_fuera: 4, votantes_pijao: 58, votantes_otro: 6, votantes_no_sabe: 3, primeros_votantes: 5, sosten_ocupacion: { caficultor: 8, jornalero: 7, comerciante: 4 }, sosten_laboral: { informal: 12, formal: 6 } },
+      votacion: { puestos, por_vereda: [] },
+      necesidades: { total: 18, desea_respuesta: 7, tema: { vias_movilidad: 8, salud: 4, agua_ambiente: 6 }, alcance: { hogar: 11, colectiva: 7 }, prioridad: { "1": 10, "2": 6, "3": 2 }, estado: { recibida: 12, clasificada: 6 }, por_mes: [{ mes: "2026-10", n: 6 }, { mes: "2026-11", n: 12 }], por_vereda: [{ vereda: "Centro", n: 9, tema: "vias_movilidad" }] },
+      visitas: { total: 42, con_conversacion: 31, volantes: 20, semanas: [{ desde: "2026-11-02", n: 6 }, { desde: "2026-11-09", n: 9 }, { desde: "2026-11-16", n: 12 }, { desde: "2026-11-23", n: 15 }], resultado: { conversacion_completa: 24, conversacion_breve: 7, nadie_en_casa: 11 }, calidad: { verde: 36, amarillo: 5, rojo: 1 }, horario: { manana: 18, tarde: 21, noche: 3 }, por_vereda: { Centro: 20, "La Mina": 12, Norte: 10 } },
+      seguimientos: { pendientes: 3, vencidos: 1 },
+      autorizaciones: { proposito: { datos_personales: 30, contacto_whatsapp: 18 }, metodo: { verbal: 22, firma_pantalla: 8 } },
+      equipo: null,
+    };
+  }
+  async estadisticasExportadas() { await espera(); this.auditar("exportar_estadisticas", "estadisticas", null, {}); }
   async sensibles(id: string) {
     await espera();
     const s = SENSIBLES_DEMO(Number(id.replace(/\D/g, "")));

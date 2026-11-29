@@ -226,6 +226,9 @@ export interface Fuente {
   informeSemanal(semana: string | null): Promise<InformeSemanal>;
   // 0022: clasificaciones de las personas y datos sensibles (con su autorización; cada consulta queda en la auditoría)
   clasificaciones(): Promise<ClasificacionesPanel>;
+  // 0023: estadísticas (pestaña «Cifras») y registro de la exportación
+  estadisticas(f: { fecha_desde?: string; lugar?: string }): Promise<import("@nucleo/cifras").Estadisticas>;
+  estadisticasExportadas(f: { fecha_desde?: string; lugar?: string }): Promise<void>;
   sensibles(id: string): Promise<SensiblesPanel>;
 }
 
