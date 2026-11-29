@@ -128,7 +128,7 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
 
 ### 10. Personas fuera de Pijao, datos sensibles y clasificaciones (app 0.21.0)
 
-- [ ] **Autorizar las migraciones 0022 y 0023** (personas fuera de Pijao, datos sensibles, clasificaciones y estadísticas). Están probadas en GitHub. Hasta que se apliquen, la app esconde lo nuevo y la pestaña Cifras solo cuenta lo guardado en el teléfono.
+- [x] **Migraciones 0022 y 0023 aplicadas y verificadas en producción el 29 de noviembre de 2026** (personas fuera de Pijao, datos sensibles, clasificaciones y estadísticas). Están probadas en GitHub. Hasta que se apliquen, la app esconde lo nuevo y la pestaña Cifras solo cuenta lo guardado en el teléfono.
 - [ ] **Instalar la 0.22.0** y probar la pestaña **Cifras**: tocar «Mujeres» o cualquier barra debe abrir la lista de esas personas, y «Exportar documento (PDF)» debe abrir la opción de compartir.
 - [ ] **Instalar la 0.21.0 encima de la anterior** desde el enlace fijo y probar: Personas → «Clasificar», «Fuera de Pijao» → «Registrar persona que vive fuera de Pijao», y en una visita el paso «Datos sensibles» con la autorización (f).
 - [ ] **Abogado:** revisar el texto de la autorización de datos sensibles (discapacidad, víctima del conflicto y pertenencia étnica) y el registro por llamada de quienes viven fuera de Pijao.
