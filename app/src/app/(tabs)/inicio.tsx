@@ -12,7 +12,7 @@ import type { Borrador } from "@/core/visita";
 import { cumpleanerosDeHoy } from "@/core/cumpleanos";
 import { proximoHito, textoDias, type HitoVista } from "@/core/calendario";
 import { leerCalendario } from "@/servicios/calendario";
-import { TarjetasSos } from "@/ui/AlertasSos";
+import { TarjetasSos, TarjetasTerreno } from "@/ui/AlertasSos";
 import { useApp } from "@/servicios/contexto";
 import { Aviso, Boton, Etiqueta, Fila, Tarjeta } from "@/ui/componentes";
 import { Icono, type NombreIcono } from "@/ui/Icono";
@@ -132,6 +132,7 @@ export default function Inicio() {
 
       <View style={e.cuerpo}>
         <TarjetasSos />
+        <TarjetasTerreno />
         {app.avisos.map((a) => (
           <Tarjeta key={a.id}>
             <Aviso tipo={a.tipo === "dispositivo_nuevo" ? "alerta" : "info"} texto={a.mensaje} />

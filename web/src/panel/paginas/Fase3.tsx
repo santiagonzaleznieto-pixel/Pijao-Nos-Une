@@ -1,6 +1,7 @@
 // Panel · Fase 3 (solo para el Director y el Administrador): seguridad en terreno (jornadas y SOS), incidentes,
 // necesidades de la comunidad, alertas de calidad y cumpleañeros de hoy.
 import { useEffect, useMemo, useState } from "react";
+import { haceTexto, TEXTO_ALERTA } from "@nucleo/terreno";
 import { fecha, fechaHora } from "../../logica/utiles";
 import type { AlertaCalidadPanel, IncidentePanel, NecesidadPanel, ParDuplicado, PersonaDup, Verificacion, ViviendaDup } from "../datos/tipos";
 import { EVENTO_SOS } from "../FranjaSos";
@@ -32,14 +33,16 @@ const haceMin = (iso: string | null) => (iso ? Math.max(0, Math.round((Date.now(
 export function Seguridad() {
   const { fuente } = usePanel();
   const datos = useCarga(() => fuente.seguridad(), [fuente]);
+  const terreno = useCarga(() => fuente.alertasTerreno(), [fuente]);   // 0024
   const accion = useAccion();
   const { recargar } = datos;
+  const recargarTerreno = terreno.recargar;
   // Se actualiza sola cada 30 segundos (sin parpadear: mientras recarga sigue mostrando lo anterior).
-  useEffect(() => { const t = window.setInterval(recargar, 30_000); return () => window.clearInterval(t); }, [recargar]);
+  useEffect(() => { const t = window.setInterval(() => { recargar(); recargarTerreno(); }, 30_000); return () => window.clearInterval(t); }, [recargar, recargarTerreno]);
   return (
     <>
       <Encabezado titulo="Seguridad en terreno"><button type="button" className="boton secundario chico" onClick={datos.recargar}>Actualizar</button></Encabezado>
-      <p className="suave">Se actualiza sola cada 30 segundos. Quién está en jornada y dónde se vio por última vez (la ubicación solo se comparte durante la jornada) y las alertas SOS. Si llega un SOS, llame de inmediato a la persona y, si no contesta, a su contacto de emergencia o al 123.</p>
+      <p className="suave">Se actualiza sola cada 30 segundos. Quién está en jornada y dónde se vio por última vez (la ubicación solo se comparte durante la jornada y solo la ven el Director y el Administrador), las alertas SOS y las alertas de terreno. Si llega un SOS, llame de inmediato a la persona y, si no contesta, a su contacto de emergencia o al 123. <a href="#/mapa">Ver a todo el equipo en el mapa</a>.</p>
       <Estado carga={datos}>
         {(s) => (
           <>
@@ -65,6 +68,33 @@ export function Seguridad() {
                 )}
               </div>
             ))}
+            <h2>Alertas de terreno</h2>
+            <p className="suave pequeno">El servidor revisa cada 5 minutos: quien no cerró la jornada 20 minutos después de su hora de regreso, quien lleva más de 2 horas sin dar señales (ni «Estoy bien» ni ubicación) y quien sigue en terreno después de las 9 de la noche. Funciona aunque el teléfono de la persona esté apagado.</p>
+            <Estado carga={terreno}>
+              {(l) => !l.length ? <p className="suave">No hay alertas de terreno en los últimos 7 días.</p> : <>{l.map((a) => (
+                <div key={a.id} className="tarjeta" style={!a.atendida_en ? { borderColor: "var(--naranja, #F39A1E)", borderWidth: 2 } : undefined}>
+                  <div className="acciones" style={{ justifyContent: "space-between" }}>
+                    <strong>{TEXTO_ALERTA[a.tipo]?.titulo ?? a.tipo} · {a.nombre ?? "Colaborador"}</strong>
+                    <Chip nivel={a.atendida_en ? "ok" : "alerta"}>{a.atendida_en ? `Atendida ${fechaHora(a.atendida_en)}` : `Sin atender · ${haceTexto(a.creada_en)}`}</Chip>
+                  </div>
+                  <p className="pequeno" style={{ margin: "8px 0" }}>{TEXTO_ALERTA[a.tipo]?.detalle}{a.en_pareja === false ? " Va sin pareja." : ""}</p>
+                  <dl className="dato">
+                    <dt>Última señal</dt><dd>{a.ultima_senal ? `${fechaHora(a.ultima_senal)} (${haceTexto(a.ultima_senal)})` : "—"}</dd>
+                    {a.fin_previsto && <><dt>Debía regresar</dt><dd>{fechaHora(a.fin_previsto)}</dd></>}
+                    <dt>Dónde se vio</dt><dd>{mapa(a.lat, a.lng) ? <a href={mapa(a.lat, a.lng)!} target="_blank" rel="noreferrer">Ver en el mapa</a> : "Sin ubicación"}</dd>
+                    <dt>Celular</dt><dd>{a.celular ? <a href={`tel:${a.celular}`}>{a.celular}</a> : "—"}</dd>
+                    <dt>Contacto de emergencia</dt><dd>{a.emergencia ?? "—"} {a.emergencia_celular ? <a href={`tel:${a.emergencia_celular}`}>{a.emergencia_celular}</a> : null}</dd>
+                    <dt>Jornada</dt><dd>{a.jornada_abierta ? "Sigue abierta" : "Ya la cerró"}</dd>
+                  </dl>
+                  {!a.atendida_en && (
+                    <button type="button" className="boton" style={{ marginTop: 10 }} disabled={accion.ocupado}
+                      onClick={() => void accion.ejecutar(() => fuente.atenderAlertaTerreno(a.id), "Alerta marcada como atendida.").then((ok) => { if (ok) { terreno.recargar(); dispatchEvent(new Event(EVENTO_SOS)); } })}>
+                      Ya la atendí
+                    </button>
+                  )}
+                </div>
+              ))}</>}
+            </Estado>
             <h2>En jornada ahora</h2>
             {!s.jornadas.length ? <p className="suave">Nadie tiene la jornada abierta.</p> : (
               <div className="tabla-envoltura">

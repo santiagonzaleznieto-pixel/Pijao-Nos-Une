@@ -21,6 +21,7 @@ import type { Almacen } from "../datos/tipos";
 import { anotarMetrica, enviarMetricas } from "./metricas";
 import { RemotoPractica } from "./practica";
 import { ServicioSesion } from "./sesion";
+import { configurarEnvioDirecto } from "./ubicacionFondo";
 import { VERSION_APP } from "./version";
 
 configurarGeneradorId(() => Crypto.randomUUID());
@@ -28,6 +29,9 @@ configurarGeneradorId(() => Crypto.randomUUID());
 const extra = (Constants.expoConfig?.extra ?? {}) as { supabaseUrl: string; supabaseAnonKey: string; paginaMisDatos?: string };
 export const cliente = crearCliente(extra.supabaseUrl, extra.supabaseAnonKey);
 export const PAGINAS = { misDatos: extra.paginaMisDatos ?? "" };
+
+// 0024: si Android cerró la app pero el servicio de la jornada sigue vivo, sus puntos salen directo con esta conexión.
+configurarEnvioDirecto(async (puntos) => { await cliente.rpc("rpc_ubicaciones", { p: puntos }); });
 
 const CLAVE_PRACTICA = "pijao_modo_practica";
 const CLAVE_DISPOSITIVO = "pijao_id_dispositivo";

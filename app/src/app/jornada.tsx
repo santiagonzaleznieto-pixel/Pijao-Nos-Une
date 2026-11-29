@@ -7,11 +7,12 @@ import { fechaHora, hora } from "@/core/formato";
 import { encolarAccion } from "@/servicios/campo";
 import { cliente, useApp } from "@/servicios/contexto";
 import { iniciarJornada, jornadaActiva, terminarJornada, textoSos, ubicacionActual, type JornadaLocal } from "@/servicios/jornada";
-import { Aviso, Boton, Dato, Fila, Opciones, Pantalla, Seccion, TituloMedio } from "@/ui/componentes";
+import { Aviso, Boton, Campo, Dato, Fila, Opciones, Pantalla, Seccion, TituloMedio } from "@/ui/componentes";
 import { useMovimientoReducido } from "@/ui/movimiento";
 import { color, fuente, radio, tl } from "@/ui/tema";
 
 const HORAS: [string, string][] = [["2", "2 horas"], ["4", "4 horas"], ["6", "6 horas"], ["8", "8 horas"], ["0", "Sin hora fija"]];
+const PAREJA: [string, string][] = [["si", "Sí, en pareja"], ["no", "Voy solo o sola"]];
 
 function BotonSos({ alActivar }: { alActivar: () => void }) {
   const v = useRef(new Animated.Value(0)).current;
@@ -37,6 +38,8 @@ export default function Jornada() {
   const app = useApp();
   const [j, setJ] = useState<JornadaLocal | null | undefined>(undefined);
   const [horas, setHoras] = useState("6");
+  const [pareja, setPareja] = useState<string | null>(null);
+  const [companero, setCompanero] = useState("");
   const [sos, setSos] = useState<{ enviado: boolean; texto: string } | null>(null);
   const [trabajando, setTrabajando] = useState(false);
 
@@ -45,7 +48,8 @@ export default function Jornada() {
   async function iniciar() {
     if (!app.usuarioId) return;
     setTrabajando(true);
-    setJ(await iniciarJornada(app.almacen, app.usuarioId, Number(horas) || null));
+    setJ(await iniciarJornada(app.almacen, app.usuarioId, Number(horas) || null,
+      { enPareja: pareja === null ? null : pareja === "si", companero }, !app.practica));
     app.avisarCambio();
     app.sincronizar();
     setTrabajando(false);
@@ -92,18 +96,22 @@ export default function Jornada() {
         <Seccion titulo="Jornada en curso">
           <TituloMedio>{`Desde las ${hora(j.inicio)}`}</TituloMedio>
           <Dato etiqueta="Inició" valor={fechaHora(j.inicio)} />
-          <Dato etiqueta="Fin previsto" valor={j.finPrevista ? fechaHora(j.finPrevista) : "Sin hora fija"} ultimo />
+          <Dato etiqueta="Fin previsto" valor={j.finPrevista ? fechaHora(j.finPrevista) : "Sin hora fija"} />
+          <Dato etiqueta="Pareja" valor={j.enPareja === true ? (j.companero ? `Con ${j.companero}` : "En pareja") : j.enPareja === false ? "Sin pareja" : "Sin decir"} ultimo />
           <Text style={{ fontFamily: fuente.texto, fontSize: tl(14), lineHeight: tl(20), color: color.textoSuave }}>
-            Mientras la jornada está abierta, el Director ve su última ubicación (solo las iniciales para el resto del equipo). Cada 2 horas la app le preguntará «¿Todo bien?».
+            Mientras la jornada está abierta, el Director y el Administrador ven en el mapa dónde está, también con el teléfono bloqueado (verá el aviso fijo «Jornada activa»). Nadie más del equipo la ve. Cada 2 horas la app le preguntará «¿Todo bien?»: toque «Estoy bien».
           </Text>
+          {j.enFondo === false && !app.practica ? <Aviso tipo="alerta" texto="Este teléfono no permitió compartir la ubicación con la pantalla apagada: solo se comparte con la app abierta. Revise el permiso de ubicación y de notificaciones de la app." /> : null}
           <Boton texto="Terminar la jornada" icono="check" onPress={terminar} cargando={trabajando} />
         </Seccion>
       ) : (
         <Seccion titulo="Iniciar la jornada">
           <Text style={{ fontFamily: fuente.texto, fontSize: tl(15), lineHeight: tl(22), color: color.textoSuave }}>
-            Fuera de la jornada nadie ve su ubicación. En las veredas, trabaje en pareja y avise a qué hora vuelve.
+            Fuera de la jornada nadie ve su ubicación. Durante la jornada la ven solo el Director y el Administrador. En las veredas, trabaje en pareja y avise a qué hora vuelve.
           </Text>
           <Opciones etiqueta="¿Cuánto durará?" opciones={HORAS} valor={horas} onCambio={(v) => setHoras(v as string)} />
+          <Opciones etiqueta="¿Va en pareja?" opciones={PAREJA} valor={pareja ?? ""} onCambio={(v) => setPareja(v as string)} />
+          {pareja === "si" ? <Campo etiqueta="¿Con quién? (opcional)" value={companero} onChangeText={setCompanero} maxLength={80} autoCapitalize="words" /> : null}
           <Boton texto="Iniciar jornada" icono="play" onPress={iniciar} cargando={trabajando} />
         </Seccion>
       )}

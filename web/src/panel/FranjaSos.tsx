@@ -2,6 +2,7 @@
 // si hay alguna, aparece una franja roja arriba de cualquier página y, cuando llega una nueva, suena un aviso (WebAudio,
 // sin archivos ni servicios externos) y el título de la pestaña parpadea para verla aunque esté en otra pestaña.
 import { useEffect, useRef, useState } from "react";
+import { TEXTO_ALERTA, type AlertaTerreno } from "@nucleo/terreno";
 import type { AlertaSos, Fuente } from "./datos/tipos";
 
 const CADA_MS = 30_000;
@@ -70,15 +71,50 @@ export function useSosAbiertos(fuente: Fuente): AlertaSos[] {
   return abiertas;
 }
 
+/** 0024: alertas de terreno sin atender (cada 30 segundos; suena una vez por alerta nueva). */
+export function useAlertasTerreno(fuente: Fuente): AlertaTerreno[] {
+  const [abiertas, setAbiertas] = useState<AlertaTerreno[]>([]);
+  const vistos = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const revisar = () => {
+      fuente.alertasTerreno().then((l) => {
+        if (!vivo) return;
+        const ab = l.filter((a) => !a.atendida_en);
+        if (vistos.current && ab.some((a) => !vistos.current!.has(a.id))) sonar();
+        vistos.current = new Set([...(vistos.current ?? []), ...ab.map((a) => a.id)]);
+        setAbiertas(ab);
+      }, () => undefined);
+    };
+    revisar();
+    const t = window.setInterval(revisar, CADA_MS);
+    addEventListener(EVENTO_SOS, revisar);
+    return () => { vivo = false; window.clearInterval(t); removeEventListener(EVENTO_SOS, revisar); };
+  }, [fuente]);
+  return abiertas;
+}
+
 export function FranjaSos({ fuente }: { fuente: Fuente }) {
   const abiertas = useSosAbiertos(fuente);
-  if (!abiertas.length) return null;
+  const terreno = useAlertasTerreno(fuente);
+  if (!abiertas.length && !terreno.length) return null;
   const nombres = abiertas.map((a) => a.nombre).join(", ");
   return (
-    <div className="franja-sos" role="alert">
-      <span className="franja-sos-punto" aria-hidden="true" />
-      <span><strong>SOS sin atender:</strong> {nombres}. Llame ya a la persona; si no contesta, a su contacto de emergencia o al 123.</span>
-      <a className="boton chico" href="#/seguridad">Ver y atender</a>
-    </div>
+    <>
+      {abiertas.length > 0 && (
+        <div className="franja-sos" role="alert">
+          <span className="franja-sos-punto" aria-hidden="true" />
+          <span><strong>SOS sin atender:</strong> {nombres}. Llame ya a la persona; si no contesta, a su contacto de emergencia o al 123.</span>
+          <a className="boton chico" href="#/seguridad">Ver y atender</a>
+        </div>
+      )}
+      {terreno.length > 0 && (
+        <div className="franja-sos franja-terreno" role="status">
+          <span className="franja-sos-punto" aria-hidden="true" />
+          <span><strong>Alertas de terreno:</strong> {terreno.map((a) => `${a.nombre ?? "Colaborador"} (${(TEXTO_ALERTA[a.tipo]?.titulo ?? "alerta").toLowerCase()})`).join(", ")}. Llámelos.</span>
+          <a className="boton chico" href="#/seguridad">Ver y atender</a>
+        </div>
+      )}
+    </>
   );
 }

@@ -2,6 +2,8 @@
 // OpenStreetMap) con la paleta de la marca; cada punto con color Y forma (5.6); lo guardado sin enviar con anillo punteado
 // (5.13); los grupos con el número y el color del estado dominante; su ubicación con el círculo de precisión. Nunca
 // nombres en el mapa. Mantener presionado ofrece la ubicación manual (5.5).
+// 0024: el Director y el Administrador ven además al equipo en jornada (un punto por persona, sin nombres en el mapa):
+// tocarlo abre su ficha (llamar, cómo llegar, recorrido de hoy) y «Equipo» abre la lista de todos. Se actualiza cada minuto.
 import { Asset } from "expo-asset";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Location from "expo-location";
@@ -10,12 +12,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Camera, GeoJSONSource, Images, Layer, Map, UserLocation, type CameraRef, type MapRef } from "@maplibre/maplibre-react-native";
 import { resumenCasa, type DatosCasa } from "@/core/ficha";
+import { hora } from "@/core/formato";
+import { detalleMiembro, estadoMiembro, haceTexto, ordenarEquipo, TEXTO_ALERTA, TEXTO_ESTADO, tieneUbicacion, type EstadoMiembro, type MiembroTerreno } from "@/core/terreno";
 import { cargarCasa } from "@/servicios/casa";
-import { useApp } from "@/servicios/contexto";
+import { cliente, useApp } from "@/servicios/contexto";
+import { equipoEnTerreno, recorridoJornada, type PuntoRecorrido } from "@/servicios/equipo";
 import { pedirPermiso } from "@/servicios/gps";
 import { FotoCasa } from "@/ui/FotoCasa";
 import { Icono, iconoEje } from "@/ui/Icono";
-import { Aviso, Boton, BotonIcono, Chip, Enlace, ErrorReintentar, Insignia, Semaforo, TituloMedio } from "@/ui/componentes";
+import { Avatar, Aviso, Boton, BotonIcono, Chip, Enlace, ErrorReintentar, Fila, Insignia, ItemLista, Semaforo, TituloMedio, type Tono } from "@/ui/componentes";
 import { CAPA_PREDIOS, CENTRO_PIJAO, LETRA_MAPA, estiloPijao } from "@/ui/estiloMapa";
 
 // Predios del IGAC (CC BY-SA 4.0): GitHub los arma en cada versión; si el IGAC no respondió, `disponible` es false.
@@ -44,6 +49,11 @@ const FILTROS: [string, string][] = [["todas", "Todas"], ["mias", "Solo lo mío"
 const COLOR_GRUPO = {
   conversacion: "#2F7D22", sin_contacto: "#B7861F", seguimiento: "#C26A06", por_visitar: color.azulOceano, no_contactar: "#1E2A3A",
 };
+// Equipo en jornada (0024): color del punto y tono de la ficha según cómo está cada persona.
+const COLOR_MIEMBRO: Record<EstadoMiembro, string> = {
+  sos: color.rojo, alerta: color.naranja, sin_ubicacion: "#8A8A8A", desactualizado: "#8A8A8A", al_dia: color.azul,
+};
+const TONO_MIEMBRO: Record<EstadoMiembro, Tono> = { sos: "rojo", alerta: "naranja", sin_ubicacion: "gris", desactualizado: "gris", al_dia: "azul" };
 
 export default function Mapa() {
   const app = useApp();
@@ -64,6 +74,25 @@ export default function Mapa() {
   const [error, setError] = useState<string | null>(null);
   const [intento, setIntento] = useState(0);
   const [aviso, setAviso] = useState<string | null>(null);
+  // 0024: equipo en jornada, solo para el Director y el Administrador.
+  const veEquipo = Boolean(app.perfil?.esStaff) && !app.practica;
+  const [verEquipo, setVerEquipo] = useState(true);
+  const [equipo, setEquipo] = useState<MiembroTerreno[]>([]);
+  const [equipoError, setEquipoError] = useState(false);
+  const [miembro, setMiembro] = useState<MiembroTerreno | null>(null);
+  const [recorrido, setRecorrido] = useState<PuntoRecorrido[] | null>(null);
+  const [listaEquipo, setListaEquipo] = useState(false);
+
+  useEffect(() => {
+    if (!veEquipo || !verEquipo || !app.conectado) return;
+    let vivo = true;
+    const cargar = () => equipoEnTerreno(cliente)
+      .then((l) => { if (!vivo) return; setEquipo(ordenarEquipo(l)); setEquipoError(false); setMiembro((m) => (m ? l.find((x) => x.jornada_id === m.jornada_id) ?? m : m)); })
+      .catch(() => { if (vivo) setEquipoError(true); });
+    cargar();
+    const t = setInterval(cargar, 60_000);
+    return () => { vivo = false; clearInterval(t); };
+  }, [veEquipo, verEquipo, app.conectado]);
 
   useEffect(() => {
     setError(null);
@@ -121,6 +150,39 @@ export default function Mapa() {
     features: zonas.filter((z) => z.poligono).map((z) => ({ type: "Feature" as const, properties: { nombre: z.nombre }, geometry: z.poligono as GeoJSON.Geometry })),
   }), [zonas]);
 
+  const puntosEquipo = useMemo(() => ({
+    type: "FeatureCollection" as const,
+    features: (veEquipo && verEquipo ? equipo : []).filter(tieneUbicacion).map((m) => {
+      const est = estadoMiembro(m);
+      return {
+        type: "Feature" as const, id: m.jornada_id,
+        properties: { id: m.jornada_id, color: COLOR_MIEMBRO[est], urgente: est === "sos" || est === "alerta", elegido: miembro?.jornada_id === m.jornada_id },
+        geometry: { type: "Point" as const, coordinates: [m.lng as number, m.lat as number] },
+      };
+    }),
+  }), [veEquipo, verEquipo, equipo, miembro]);
+
+  const lineaRecorrido = useMemo(() => ({
+    type: "FeatureCollection" as const,
+    features: recorrido && recorrido.length > 1 ? [{ type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: recorrido.map((p) => [p.lng, p.lat]) } }] : [],
+  }), [recorrido]);
+
+  function elegirMiembro(m: MiembroTerreno) {
+    setSel(null); setPredio(null); setListaEquipo(false); setRecorrido(null); setMiembro(m);
+    if (tieneUbicacion(m)) camara.current?.flyTo({ center: [m.lng, m.lat], zoom: 16, duration: 700 });
+  }
+
+  async function alternarRecorrido(m: MiembroTerreno) {
+    if (recorrido) { setRecorrido(null); return; }
+    const pts = await recorridoJornada(cliente, m.jornada_id);
+    if (!pts.length) { setAviso("Todavía no hay recorrido de esta jornada."); return; }
+    setRecorrido(pts);
+    if (pts.length > 1) {
+      const lngs = pts.map((p) => p.lng); const lats = pts.map((p) => p.lat);
+      camara.current?.fitBounds([Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)], { padding: { top: 140, right: 40, bottom: 360, left: 40 }, duration: 700 });
+    }
+  }
+
   const seleccion = useMemo(() => ({
     type: "FeatureCollection" as const,
     features: sel && typeof sel.lat === "number" ? [{ type: "Feature" as const, properties: {}, geometry: { type: "Point" as const, coordinates: [sel.lng, sel.lat] } }] : [],
@@ -147,6 +209,8 @@ export default function Mapa() {
             const ev = e.nativeEvent as { features?: unknown[]; point?: [number, number] };
             if (ev.features?.length) return;
             setSel(null);
+            setMiembro(null);
+            setRecorrido(null);
             // Predios del IGAC: tocar un lote o una finca muestra su código catastral y permite registrar ahí.
             if (!rutaPredios || !ev.point) { setPredio(null); return; }
             mapa.current?.queryRenderedFeatures(ev.point, { layers: [CAPA_PREDIOS] }).then((fs) => {
@@ -181,7 +245,7 @@ export default function Mapa() {
                 return;
               }
               const v = viviendas.find((x) => x.id === id);
-              if (v) { setPredio(null); setSel(v); }
+              if (v) { setPredio(null); setMiembro(null); setRecorrido(null); setSel(v); }
             }}>
             <Layer id="grupos" type="circle" filter={["has", "point_count"]} style={{
               circleColor: colorDominante(COLOR_GRUPO, color.azulOceano) as never,
@@ -198,6 +262,25 @@ export default function Mapa() {
               iconImage: ["get", "icono"] as never, iconSize: ESCALA_IMAGEN, iconAllowOverlap: true, iconIgnorePlacement: true,
             }} />
           </GeoJSONSource>
+          <GeoJSONSource id="recorrido" data={lineaRecorrido}>
+            <Layer id="recorrido-linea" type="line" style={{ lineColor: color.turquesa, lineWidth: 4, lineOpacity: 0.9, lineCap: "round", lineJoin: "round" }} />
+          </GeoJSONSource>
+          <GeoJSONSource id="equipo" data={puntosEquipo}
+            onPress={(e) => {
+              e.stopPropagation();
+              const id = e.nativeEvent.features?.[0]?.properties?.id as string | undefined;
+              const m = equipo.find((x) => x.jornada_id === id);
+              if (m) elegirMiembro(m);
+            }}>
+            <Layer id="equipo-halo" type="circle" style={{
+              circleColor: ["get", "color"] as never, circleOpacity: 0.22,
+              circleRadius: ["case", ["get", "urgente"], 30, ["get", "elegido"], 26, 20] as never,
+            }} />
+            <Layer id="equipo-punto" type="circle" style={{
+              circleColor: ["get", "color"] as never, circleRadius: 11,
+              circleStrokeColor: modoSol ? color.negro : color.blanco, circleStrokeWidth: 3,
+            }} />
+          </GeoJSONSource>
           <UserLocation accuracy animated />
         </Map>
       ) : <View style={{ flex: 1, backgroundColor: color.superficie }} />}
@@ -210,6 +293,7 @@ export default function Mapa() {
           <Text style={e.buscadorTexto}>Buscar dirección o vereda</Text>
         </Pressable>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+          {veEquipo ? <Chip texto={`Equipo en jornada${verEquipo ? ` (${equipo.length})` : ""}`} activo={verEquipo} sombra onPress={() => { setVerEquipo(!verEquipo); setMiembro(null); setRecorrido(null); }} /> : null}
           {FILTROS.map(([k, t]) => <Chip key={k} texto={t} activo={filtro === k} sombra onPress={() => setFiltro(k)} />)}
         </ScrollView>
         {aviso ? <Aviso tipo="alerta" texto={aviso} /> : null}
@@ -219,6 +303,7 @@ export default function Mapa() {
       <View pointerEvents="box-none" style={e.derecha}>
         <BotonIcono icono="ubicacion" etiqueta="Ir a mi ubicación" onPress={irAMiUbicacion} estilo={e.botonMapa} />
         <BotonIcono icono="capas" etiqueta={leyenda ? "Ocultar la leyenda" : "Ver la leyenda del mapa"} onPress={() => setLeyenda(!leyenda)} estilo={e.botonMapa} />
+        {veEquipo && verEquipo ? <BotonIcono icono="personas" etiqueta="Ver la lista del equipo en jornada" onPress={() => { setSel(null); setPredio(null); setMiembro(null); setListaEquipo(true); }} estilo={e.botonMapa} /> : null}
       </View>
 
       {leyenda ? (
@@ -232,11 +317,68 @@ export default function Mapa() {
         </View>
       ) : null}
 
+      {listaEquipo ? <HojaEquipo lista={equipo} error={equipoError || !app.conectado} onElegir={elegirMiembro} onCerrar={() => setListaEquipo(false)} /> : null}
+      {miembro && !sel ? <FichaMiembro m={miembro} conRecorrido={Boolean(recorrido)} onRecorrido={() => alternarRecorrido(miembro)}
+        onCerrar={() => { setMiembro(null); setRecorrido(null); }} /> : null}
       {predio && !sel ? <FichaPredio predio={predio} onCerrar={() => setPredio(null)}
         onRegistrar={() => { const codigo = predio.codigo; setPredio(null); router.push({ pathname: "/registrar", params: { predio: codigo } }); }} /> : null}
       {sel ? <FichaRapida v={sel} casa={casa} resumen={resumen} pendiente={pendientes.has(sel.id)} onCerrar={() => setSel(null)}
         onDetalle={() => { const id = sel.id; setSel(null); router.push(`/vivienda/${id}`); }}
         onVisita={() => { const id = sel.id; setSel(null); router.push({ pathname: "/visita", params: { vivienda: id } }); }} /> : null}
+    </View>
+  );
+}
+
+/** 0024: lista de quienes están en jornada (primero quien pidió ayuda o tiene una alerta). */
+function HojaEquipo({ lista, error, onElegir, onCerrar }: { lista: MiembroTerreno[]; error: boolean; onElegir: (m: MiembroTerreno) => void; onCerrar: () => void }) {
+  return (
+    <View style={[e.hoja, { paddingBottom: 110 }]} accessibilityViewIsModal>
+      <View style={e.asa} />
+      <ScrollView contentContainerStyle={{ gap: 6 }} showsVerticalScrollIndicator={false}>
+        <TituloMedio>{lista.length ? `En jornada ahora: ${lista.length}` : "Nadie tiene la jornada abierta"}</TituloMedio>
+        <Text style={e.apoyo}>Solo lo ven el Director y el Administrador. Se actualiza cada minuto.</Text>
+        {error ? <Aviso tipo="alerta" texto="Sin señal no se puede ver al equipo en vivo. Se muestra lo último que llegó." /> : null}
+        {lista.map((m, i) => {
+          const est = estadoMiembro(m);
+          return (
+            <ItemLista key={m.jornada_id} titulo={m.nombre} ultimo={i === lista.length - 1}
+              detalle={`${TEXTO_ESTADO[est]} · ${tieneUbicacion(m) ? haceTexto(m.visto_en) : "sin ubicación"}`}
+              izquierda={<Avatar nombre={m.nombre} tono={TONO_MIEMBRO[est]} tam={40} />}
+              etiquetaAccesible={`${m.nombre}. ${TEXTO_ESTADO[est]}. Toque para verlo en el mapa.`}
+              onPress={() => onElegir(m)} />
+          );
+        })}
+        <Boton texto="Cerrar" variante="suave" onPress={onCerrar} />
+      </ScrollView>
+    </View>
+  );
+}
+
+/** 0024: ficha de una persona del equipo en jornada: hace cuánto se vio, con quién va, sus alertas y cómo contactarla. */
+function FichaMiembro({ m, conRecorrido, onRecorrido, onCerrar }: { m: MiembroTerreno; conRecorrido: boolean; onRecorrido: () => void; onCerrar: () => void }) {
+  const est = estadoMiembro(m);
+  return (
+    <View style={[e.hoja, { paddingBottom: 110 }]} accessibilityLabel={`${m.nombre}. ${TEXTO_ESTADO[est]}`}>
+      <View style={e.asa} />
+      <ScrollView contentContainerStyle={{ gap: 12 }} showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Avatar nombre={m.nombre} tono={TONO_MIEMBRO[est]} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <TituloMedio>{m.nombre}</TituloMedio>
+            <Text style={e.apoyo}>{tieneUbicacion(m) ? `Visto ${haceTexto(m.visto_en)}${m.precision_m ? ` · ±${Math.round(m.precision_m)} m` : ""}` : "Todavía no ha llegado su ubicación"}</Text>
+          </View>
+        </View>
+        <Text style={e.fuerte}>{detalleMiembro(m, hora)}</Text>
+        {m.sos ? <Aviso tipo="error" icono="alerta" texto="Pidió ayuda con el botón SOS. Llámelo ya." /> : null}
+        {(m.alertas ?? []).map((t) => <Aviso key={t} tipo="alerta" texto={`${TEXTO_ALERTA[t]?.titulo ?? "Alerta"}: ${TEXTO_ALERTA[t]?.detalle ?? ""}`} />)}
+        <Fila>
+          {m.celular ? <Boton texto="Llamar" icono="llamar" onPress={() => Linking.openURL(`tel:${m.celular}`)} estilo={{ flex: 1 }} /> : null}
+          {tieneUbicacion(m) ? <Boton texto="Cómo llegar" variante="contorno" icono="ruta" onPress={() => Linking.openURL(`geo:${m.lat},${m.lng}?q=${m.lat},${m.lng}`)} estilo={{ flex: 1 }} /> : null}
+        </Fila>
+        <Boton texto={conRecorrido ? "Ocultar el recorrido" : "Ver el recorrido de hoy"} variante="suave" icono="ruta" onPress={onRecorrido} />
+        {m.emergencia_celular ? <Enlace centrado texto={`Contacto de emergencia${m.emergencia ? `: ${m.emergencia}` : ""}`} onPress={() => Linking.openURL(`tel:${m.emergencia_celular}`)} /> : null}
+        <Boton texto="Cerrar" variante="suave" onPress={onCerrar} />
+      </ScrollView>
     </View>
   );
 }

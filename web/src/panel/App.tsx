@@ -133,7 +133,7 @@ function Marco({ fuente, perfil, inactividadMin, salir }: {
     ["eventos", "Eventos"],
     ["colaboradores", "Colaboradores", r?.pendientes],
     ["auditoria", "Auditoría"],
-    ["mapa", "Mapa del avance"],
+    ["mapa", "Mapa y equipo"],
     ["necesidades", "Necesidades"],
     ["calidad", "Calidad"],
     ["incidentes", "Incidentes"],

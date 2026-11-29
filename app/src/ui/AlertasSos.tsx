@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { hora } from "@/core/formato";
+import { haceTexto, TEXTO_ALERTA, type AlertaTerreno } from "@/core/terreno";
 import { cliente, useApp } from "@/servicios/contexto";
-import { sosAbiertos, vigilarSos, type SosAbierto } from "@/servicios/vigiaSos";
+import { atenderAlertaTerreno } from "@/servicios/equipo";
+import { sosAbiertos, vigilarSos, vigilarTerreno, type SosAbierto } from "@/servicios/vigiaSos";
 import { Boton, Fila } from "./componentes";
 import { Icono } from "./Icono";
 import { color, fuente, radio, tl } from "./tema";
@@ -27,10 +29,64 @@ export function useAlertasSos(notificar: boolean): { abiertas: SosAbierto[]; rec
   return { abiertas, recargar: revisar };
 }
 
+/** 0024: alertas de terreno para el Director y el Administrador (cada minuto con la app abierta). */
+export function useAlertasTerreno(notificar: boolean): { abiertas: AlertaTerreno[]; recargar: () => void } {
+  const app = useApp();
+  const [abiertas, setAbiertas] = useState<AlertaTerreno[]>([]);
+  const atiende = Boolean(app.perfil?.esStaff) && !app.practica;
+  const revisar = useCallback(() => {
+    if (!atiende || !app.conectado) return;
+    vigilarTerreno(cliente, app.almacen, notificar).then(setAbiertas).catch(() => undefined);
+  }, [atiende, app.conectado, app.almacen, notificar]);
+  useEffect(() => {
+    revisar();
+    if (!atiende) return;
+    const t = setInterval(revisar, 60_000);
+    return () => clearInterval(t);
+  }, [revisar, atiende, app.version]);
+  return { abiertas, recargar: revisar };
+}
+
 /** Vigilante invisible: va en la barra de pestañas para que funcione en cualquier pantalla. */
 export function VigiaSos() {
-  useAlertasSos(true);   // la única que notifica
+  useAlertasSos(true);       // las únicas que notifican
+  useAlertasTerreno(true);
   return null;
+}
+
+/** Tarjetas naranjas de Inicio: quién no ha regresado, quién está sin señales, quién sigue de noche. */
+export function TarjetasTerreno() {
+  const { abiertas, recargar } = useAlertasTerreno(false);
+  const [atendiendo, setAtendiendo] = useState<string | null>(null);
+  if (!abiertas.length) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      {abiertas.map((a) => (
+        <View key={a.id} accessibilityRole="alert" style={{ gap: 10, padding: 16, borderRadius: radio.seccion, borderWidth: 2, borderColor: color.textoNaranja, backgroundColor: color.tinteNaranja }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <Icono nombre="reloj" tam={24} color={color.textoNaranja} grosor={2.4} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: fuente.titulo, fontSize: tl(18), color: color.textoNaranja }}>{TEXTO_ALERTA[a.tipo]?.titulo ?? "Alerta"} · {a.nombre ?? "Colaborador"}</Text>
+              <Text style={{ fontFamily: fuente.textoMedio, fontSize: tl(14), lineHeight: tl(20), color: color.textoNaranja }}>
+                {TEXTO_ALERTA[a.tipo]?.detalle ?? ""} Última señal: {haceTexto(a.ultima_senal)}.{a.en_pareja === false ? " Va sin pareja." : ""}
+              </Text>
+            </View>
+          </View>
+          <Fila>
+            {a.celular ? <Boton texto="Llamar" icono="llamar" onPress={() => Linking.openURL(`tel:${a.celular}`)} estilo={{ flex: 1 }} /> : null}
+            {a.lat != null && a.lng != null ? <Boton texto="Ver dónde" variante="contorno" icono="pin" onPress={() => Linking.openURL(`geo:${a.lat},${a.lng}?q=${a.lat},${a.lng}`)} estilo={{ flex: 1 }} /> : null}
+          </Fila>
+          {a.emergencia_celular ? <Boton texto={`Contacto de emergencia${a.emergencia ? `: ${a.emergencia}` : ""}`} variante="contorno" onPress={() => Linking.openURL(`tel:${a.emergencia_celular}`)} /> : null}
+          <Boton texto="Ya la atendí" variante="suave" icono="check" cargando={atendiendo === a.id} onPress={async () => {
+            setAtendiendo(a.id);
+            await atenderAlertaTerreno(cliente, a.id);
+            setAtendiendo(null);
+            recargar();
+          }} />
+        </View>
+      ))}
+    </View>
+  );
 }
 
 export function TarjetasSos() {

@@ -5,10 +5,11 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../../config";
 import { mensajeDeError } from "../../logica/utiles";
 import { diaMas } from "../../logica/utiles";
 import { limpiarFiltros } from "@nucleo/personas";
+import { deSeguridadPanel, type AlertaTerreno, type MiembroTerreno } from "@nucleo/terreno";
 import type {
   ClasificacionesPanel, Duplicados, EventoHistoria, FiltrosPersonas, InformeSemanal, PersonaLista, ResumenPersonas, SensiblesPanel, Verificaciones,
 } from "./tipos";
-import type { AlertaCalidadPanel, CumpleaneroPanel, EventoPanel, IncidentePanel, InformePanel, NecesidadPanel, NuevaTarea, NuevoEvento, Seguridad, TareaPanel } from "./tipos";
+import type { AlertaCalidadPanel, CumpleaneroPanel, EventoPanel, IncidentePanel, InformePanel, NecesidadPanel, NuevaTarea, NuevoEvento, PuntoRecorrido, Seguridad, TareaPanel } from "./tipos";
 import type {
   AvisoPanel, MetricasPiloto, CasaPanel, Colaborador, DefPermiso, Dispositivo, FilaAuditoria, FiltrosAuditoria, Fuente, Invitacion, OpcionCatalogo, PerfilPanel,
   PermisoOtorgado, Plantilla, PuntoMapa, Resumen, Salud, Sesion, Solicitud, TextoLegal, ValorConfig, Zona,
@@ -272,6 +273,20 @@ export class FuenteSupabase implements Fuente {
 
   seguridad() { return this.rpc<Seguridad>("rpc_seguridad_panel"); }
   async atenderSos(id: string) { await this.rpc("rpc_atender_sos", { p_id: id }); }
+  // 0024. Si el servidor todavía no la tiene (la función no existe), el mapa usa las jornadas del panel de seguridad.
+  async equipoEnTerreno(): Promise<MiembroTerreno[]> {
+    const { data, error } = await this.sb.rpc("rpc_equipo_en_terreno");
+    if (!error) return (data as MiembroTerreno[] | null) ?? [];
+    if (error.code !== "PGRST202") throw new ErrorPanel(mensajeDeError(error));
+    return deSeguridadPanel((await this.seguridad()).jornadas);
+  }
+  async recorridoJornada(jornadaId: string) { return (await this.rpc<PuntoRecorrido[] | null>("rpc_recorrido_jornada", { p_jornada: jornadaId })) ?? []; }
+  async alertasTerreno(): Promise<AlertaTerreno[]> {
+    const { data, error } = await this.sb.rpc("rpc_alertas_terreno");
+    if (error) { if (error.code === "PGRST202") return []; throw new ErrorPanel(mensajeDeError(error)); }
+    return (data as AlertaTerreno[] | null) ?? [];
+  }
+  async atenderAlertaTerreno(id: string) { await this.rpc("rpc_atender_alerta_terreno", { p_id: id }); }
   incidentes() {
     return this.leer<IncidentePanel[]>(this.sb.from("incidentes").select("id, tipo, descripcion, lat, lng, estado, resolucion, creado_en").order("creado_en", { ascending: false }).limit(300));
   }

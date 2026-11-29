@@ -9,7 +9,8 @@ import { ErrorPanel } from "./supabase";
 import { clasesLocal } from "@nucleo/clasificaciones";
 import { limpiarFiltros, type EventoHistoria, type FiltrosPersonas, type PersonaLista, type ResumenPersonas } from "@nucleo/personas";
 import type { Duplicados, InformeSemanal, Verificaciones } from "./tipos";
-import type { AlertaCalidadPanel, AlertaSos, CumpleaneroPanel, EventoPanel, IncidentePanel, InformePanel, NecesidadPanel, NuevaTarea, NuevoEvento, Seguridad, TareaPanel } from "./tipos";
+import type { AlertaCalidadPanel, AlertaSos, CumpleaneroPanel, EventoPanel, IncidentePanel, InformePanel, NecesidadPanel, NuevaTarea, NuevoEvento, PuntoRecorrido, Seguridad, TareaPanel } from "./tipos";
+import type { AlertaTerreno, MiembroTerreno } from "@nucleo/terreno";
 import type {
   AvisoPanel, MetricasPiloto,
   CasaPanel, Colaborador, DefPermiso, Dispositivo, FilaAuditoria, FiltrosAuditoria, Fuente, Invitacion, OpcionCatalogo, PerfilPanel,
@@ -511,6 +512,41 @@ export class FuenteDemo implements Fuente {
       lat: 4.3338, lng: -75.7049, visto_en: new Date(Date.now() - 4 * 60_000).toISOString() }], sos: this.sosL.map((x) => ({ ...x })) };
   }
   async atenderSos(id: string) { await espera(); const s = this.sosL.find((x) => x.id === id); if (s) s.atendida_en = ahora(); this.auditar("atender_sos", "seguridad", id, {}); }
+  // 0024: tres personas de ejemplo en jornada; una no ha regresado a la hora prevista.
+  private alertasTerrenoL: AlertaTerreno[] = [{
+    id: "at-1", tipo: "no_regreso", creada_en: new Date(Date.now() - 12 * 60_000).toISOString(), atendida_en: null, jornada_id: "j-2", jornada_abierta: true,
+    nombre: "Colaborador de ejemplo", celular: "3010000000", emergencia: "Contacto de ejemplo", emergencia_celular: "3120000000",
+    fin_previsto: new Date(Date.now() - 35 * 60_000).toISOString(), en_pareja: false, ultima_senal: new Date(Date.now() - 9 * 60_000).toISOString(),
+    lat: 4.3268, lng: -75.6942, visto_en: new Date(Date.now() - 9 * 60_000).toISOString(),
+  }];
+  async equipoEnTerreno(): Promise<MiembroTerreno[]> {
+    await espera();
+    const hace = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const abiertas = (j: string) => this.alertasTerrenoL.filter((a) => a.jornada_id === j && !a.atendida_en).map((a) => a.tipo);
+    return [
+      { jornada_id: "j-1", usuario_id: "c-1", nombre: "Colaboradora de ejemplo", celular: "3000000000", rol: "colaborador", inicio: hace(150), fin_previsto: new Date(Date.now() + 3 * 3600_000).toISOString(),
+        en_pareja: true, companero: "Compañera de ejemplo", lat: 4.3338, lng: -75.7049, precision_m: 9, visto_en: hace(1), ultima_senal: hace(1), visitas: 7, alertas: abiertas("j-1"),
+        sos: this.sosL.some((x) => !x.atendida_en && x.nombre === "Colaboradora de ejemplo") },
+      { jornada_id: "j-2", usuario_id: "c-2", nombre: "Colaborador de ejemplo", celular: "3010000000", rol: "colaborador", inicio: hace(300), fin_previsto: hace(35),
+        en_pareja: false, companero: null, lat: 4.3268, lng: -75.6942, precision_m: 14, visto_en: hace(9), ultima_senal: hace(9), visitas: 11, alertas: abiertas("j-2"), sos: false },
+      { jornada_id: "j-3", usuario_id: "c-3", nombre: "Voluntaria de ejemplo", celular: "3020000000", rol: "colaborador", inicio: hace(60), fin_previsto: null,
+        en_pareja: true, companero: null, lat: 4.3402, lng: -75.7108, precision_m: 22, visto_en: hace(38), ultima_senal: hace(38), visitas: 2, alertas: abiertas("j-3"), sos: false },
+    ];
+  }
+  async recorridoJornada(jornadaId: string): Promise<PuntoRecorrido[]> {
+    await espera();
+    const [lat, lng] = jornadaId === "j-2" ? [4.3268, -75.6942] : jornadaId === "j-3" ? [4.3402, -75.7108] : [4.3338, -75.7049];
+    this.auditar("ver_recorrido", "jornada", jornadaId, {});
+    return Array.from({ length: 12 }, (_, i) => ({ lat: lat - (11 - i) * 0.0006, lng: lng - (11 - i) * 0.0004 * (i % 2 ? 1 : 0.6), precision_m: 10,
+      tomada_en: new Date(Date.now() - (11 - i) * 10 * 60_000).toISOString() }));
+  }
+  async alertasTerreno() { await espera(); return this.alertasTerrenoL.map((x) => ({ ...x })); }
+  async atenderAlertaTerreno(id: string) {
+    await espera();
+    const a = this.alertasTerrenoL.find((x) => x.id === id);
+    if (a) a.atendida_en = ahora();
+    this.auditar("atender_alerta_terreno", "jornada", id, {});
+  }
   async incidentes() { await espera(); return this.incidentesL.map((x) => ({ ...x })); }
   async estadoIncidente(id: string, estado: string, resolucion: string) {
     await espera();

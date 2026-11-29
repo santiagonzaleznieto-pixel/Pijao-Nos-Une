@@ -126,6 +126,7 @@ export interface MetricasPiloto {
 export interface JornadaActiva { id: string; usuario_id: string; nombre: string; celular: string | null; inicio: string; lat: number | null; lng: number | null; visto_en: string | null }
 export interface AlertaSos { id: string; nombre: string; celular: string | null; emergencia: string | null; emergencia_celular: string | null; lat: number | null; lng: number | null; nota: string | null; creada_en: string; atendida_en: string | null }
 export interface Seguridad { jornadas: JornadaActiva[]; sos: AlertaSos[] }
+export interface PuntoRecorrido { lat: number; lng: number; precision_m: number | null; tomada_en: string }
 export interface IncidentePanel { id: string; tipo: string; descripcion: string; lat: number | null; lng: number | null; estado: "abierto" | "en_revision" | "resuelto"; resolucion: string | null; creado_en: string }
 export interface NecesidadPanel { id: string; tema: string | null; texto: string | null; alcance: string | null; estado: string; prioridad: number | null; desea_respuesta: boolean; creado_en: string }
 export interface AlertaCalidadPanel { id: string; tipo: string; severidad: "baja" | "media" | "alta"; detalle: Record<string, unknown>; creada_en: string; resuelta_en: string | null; resolucion: string | null }
@@ -199,6 +200,11 @@ export interface Fuente {
   // Fase 3: seguridad en terreno, incidentes, necesidades, calidad y cumpleaños
   seguridad(): Promise<Seguridad>;
   atenderSos(id: string): Promise<void>;
+  // 0024: equipo en terreno (mapa del Director y el Administrador) y alertas de terreno
+  equipoEnTerreno(): Promise<import("@nucleo/terreno").MiembroTerreno[]>;
+  recorridoJornada(jornadaId: string): Promise<PuntoRecorrido[]>;
+  alertasTerreno(): Promise<import("@nucleo/terreno").AlertaTerreno[]>;
+  atenderAlertaTerreno(id: string): Promise<void>;
   incidentes(): Promise<IncidentePanel[]>;
   estadoIncidente(id: string, estado: string, resolucion: string): Promise<void>;
   necesidades(): Promise<NecesidadPanel[]>;

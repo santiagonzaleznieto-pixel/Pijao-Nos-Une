@@ -64,7 +64,19 @@ export const ENVIOS: Record<string, Envio> = {
   anuncio_leido: (i, rpc) => rpc("rpc_anuncio_leido", { p_id: i.payload?.id }),
   completar_ingreso: (i, rpc) => rpc("rpc_completar_ingreso", { p_puntaje: i.payload?.puntaje, p_acuerdos_version: i.payload?.acuerdos_version }),
   // Fase 3 · jornada y seguridad (R-31, R-32): se guardan sin señal y salen apenas haya.
-  jornada_iniciar: (_i, rpc) => rpc("rpc_jornada_iniciar", {}),
+  // 0024: con la hora real de inicio, la de regreso y si va en pareja. Si el servidor aún no tiene la 0024, la de antes.
+  jornada_iniciar: async (i, rpc) => {
+    try { return await rpc("rpc_jornada_iniciar_v2", { p: i.payload ?? {} }); } catch (e) {
+      if (e instanceof ErrorRemoto && e.status === 404) return rpc("rpc_jornada_iniciar", {});
+      throw e;
+    }
+  },
+  bienestar: async (_i, rpc) => {
+    try { return await rpc("rpc_jornada_bienestar", {}); } catch (e) {
+      if (e instanceof ErrorRemoto && e.status === 404) return null;   // sin la 0024 no hay dónde anotarlo
+      throw e;
+    }
+  },
   jornada_terminar: (_i, rpc) => rpc("rpc_jornada_terminar", {}),
   ubicaciones: (i, rpc) => rpc("rpc_ubicaciones", { p: i.payload?.puntos ?? [] }),
   sos: (i, rpc) => rpc("rpc_sos", { p_lat: i.payload?.lat ?? null, p_lng: i.payload?.lng ?? null, p_nota: i.payload?.nota ?? null }),
