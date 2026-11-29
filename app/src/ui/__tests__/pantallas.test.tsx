@@ -60,6 +60,8 @@ const RUTAS: Record<string, unknown> = {
   "(tabs)/mapa": require("../../app/(tabs)/mapa").default,
   "(tabs)/nuevo": require("../../app/(tabs)/nuevo").default,
   "(tabs)/personas": require("../../app/(tabs)/personas").default,
+  "(tabs)/estadisticas": require("../../app/(tabs)/estadisticas").default,
+  "lista-personas": require("../../app/lista-personas").default,
   "(tabs)/tareas": require("../../app/(tabs)/tareas").default,
   "(tabs)/mas": require("../../app/(tabs)/mas").default,
   entrar: require("../../app/entrar").default,
@@ -99,7 +101,7 @@ beforeAll(async () => {
 });
 
 const casos: [string, string][] = [
-  ["/inicio", "Inicio"], ["/mapa", "Mapa"], ["/personas", "Personas"], ["/tareas", "Tareas"], ["/mas", "Más"],
+  ["/inicio", "Inicio"], ["/mapa", "Mapa"], ["/personas", "Personas"], ["/estadisticas", "Estadísticas"], ["/lista-personas?clase=sexo:mujer&titulo=Mujeres", "Mujeres"], ["/tareas", "Tareas"], ["/mas", "Más"],
   ["/entrar", "Entrar"], ["/registro", "Crear cuenta"], ["/recuperar", "Recuperar"],
   ["/cuenta", "Cuenta"], ["/acuerdos", "Acuerdos"], ["/ingreso", "Ingreso"], ["/registrar", "Registrar aquí"],
   ["/visita?vivienda=practica-v-1", "Nueva visita"], ["/vivienda/practica-v-1", "Vivienda"], ["/persona/practica-p-1-0", "Persona"], ["/persona/votacion?id=practica-p-1-0", "Dónde vota"],

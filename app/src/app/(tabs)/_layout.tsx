@@ -54,6 +54,8 @@ const ITEMS: Record<string, { titulo: string; icono: NombreIcono }> = {
   inicio: { titulo: "Inicio", icono: "casa" },
   mapa: { titulo: "Mapa", icono: "mapa" },
   personas: { titulo: "Personas", icono: "personas" },
+  // 0023: «Estadísticas» no cabe junto a los otros seis botones; el dueño aprobó «Cifras».
+  estadisticas: { titulo: "Cifras", icono: "barras" },
   tareas: { titulo: "Tareas", icono: "tareas" },
   mas: { titulo: "Más", icono: "menu" },
 };
@@ -116,8 +118,9 @@ export default function Pestanas() {
       <Tabs tabBar={(props) => <BarraInferior {...props} />} screenOptions={{ headerShown: false }}>
         <Tabs.Screen name="inicio" options={{ title: "Inicio" }} />
         <Tabs.Screen name="mapa" options={{ title: "Mapa" }} />
-        <Tabs.Screen name="nuevo" options={{ title: "Registrar" }} />
         <Tabs.Screen name="personas" options={{ title: "Personas" }} />
+        <Tabs.Screen name="nuevo" options={{ title: "Registrar" }} />
+        <Tabs.Screen name="estadisticas" options={{ title: "Cifras" }} />
         <Tabs.Screen name="tareas" options={{ title: "Tareas" }} />
         <Tabs.Screen name="mas" options={{ title: "Más" }} />
       </Tabs>

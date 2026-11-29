@@ -73,6 +73,11 @@ export interface FiltrosPersonas {
   id?: string;
   /** 0022: una clase «campo:valor» de core/clasificaciones.ts (por ejemplo «vive:fuera» o «discapacidad:visual»). */
   clase?: string;
+  /** 0023: una clase de su vivienda («vsin:internet», «ntema:salud»…), el lugar y el periodo en que se registró. */
+  vclase?: string;
+  lugar?: "urbana" | "rural" | "fuera";
+  fecha_desde?: string;
+  fecha_hasta?: string;
 }
 
 export interface ResumenPersonas {
@@ -169,6 +174,8 @@ export function listaLocal(personas: PersonaV[], viviendas: Record<string, unkno
   const sostenes = new Set(hogares.map((h) => h.sosten_persona_id).filter(Boolean).map(String));
   // Las clases sensibles no se pueden filtrar sin señal: el teléfono nunca guarda esos datos.
   if (f.clase && esClaseSensible(f.clase)) return [];
+  // Las clases de la vivienda (servicios, necesidades…) las calcula el servidor: sin señal no se pueden filtrar.
+  if (f.vclase) return [];
   const porId = new Map((personas as unknown as ({ id: string } & Record<string, unknown>)[]).map((x) => [String(x.id), x]));
   const filtros = limpiarFiltros(f);
   const texto = norm(filtros.texto);
@@ -200,6 +207,10 @@ export function listaLocal(personas: PersonaV[], viviendas: Record<string, unkno
       if (filtros.estado && p.estado !== filtros.estado) return false;
       if (filtros.mias && !p.propia) return false;
       if (filtros.id && p.id !== filtros.id) return false;
+      if (filtros.lugar === "fuera" && !p.fuera_de_pijao) return false;
+      if ((filtros.lugar === "urbana" || filtros.lugar === "rural") && (p.fuera_de_pijao || p.zona_urbana_rural !== filtros.lugar)) return false;
+      if (filtros.fecha_desde && (p.creado_en ?? "").slice(0, 10) < filtros.fecha_desde) return false;
+      if (filtros.fecha_hasta && (p.creado_en ?? "").slice(0, 10) > filtros.fecha_hasta) return false;
       if (filtros.clase) {
         const fila = porId.get(p.id);
         if (!fila || !clasesLocal(fila, p.vivienda_id ? casas.get(p.vivienda_id) : undefined, sostenes).includes(filtros.clase)) return false;

@@ -96,6 +96,7 @@ function Guardian() {
         <Stack.Screen name="persona/[id]" options={{ title: "Persona" }} />
         <Stack.Screen name="persona/votacion" options={{ title: "Dónde vota" }} />
         <Stack.Screen name="persona/nueva" options={{ title: "Persona fuera de Pijao" }} />
+        <Stack.Screen name="lista-personas" options={{ title: "Personas" }} />
         <Stack.Screen name="persona/sensibles" options={{ title: "Datos sensibles" }} />
         <Stack.Screen name="buscar" options={{ title: "Buscar" }} />
         <Stack.Screen name="pendientes" options={{ title: "Mis visitas y pendientes" }} />

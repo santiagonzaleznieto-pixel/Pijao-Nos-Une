@@ -2,14 +2,14 @@
   "expo": {
     "name": "Pijao Nos Une",
     "slug": "pijao-nos-une",
-    "version": "0.21.0",
+    "version": "0.22.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "pijao",
     "userInterfaceStyle": "light",
     "android": {
       "package": "co.pijao.nosune",
-      "versionCode": 23,
+      "versionCode": 24,
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#122B52",
@@ -70,7 +70,8 @@
           "color": "#122B52"
         }
       ],
-      "expo-build-properties"
+      "expo-build-properties",
+      "expo-sharing"
     ],
     "extra": {
       "supabaseUrl": "https://hxodqzorvvlkzensrsjr.supabase.co",
