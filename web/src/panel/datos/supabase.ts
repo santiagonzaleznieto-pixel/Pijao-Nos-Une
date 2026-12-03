@@ -22,7 +22,6 @@ const POR_PAGINA = 50;
 export class FuenteSupabase implements Fuente {
   readonly modo = "real" as const;
   private sb: SupabaseClient;
-  private inscripcion: { factorId: string; qr: string; secreto: string } | null = null;
 
   constructor() {
     this.sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -70,6 +69,10 @@ export class FuenteSupabase implements Fuente {
       await this.sb.auth.signOut();
       return { fase: "sin_permiso", mensaje: "Este panel es solo para el Director y el Administrador. Los colaboradores usan la app del teléfono." };
     }
+    // 0026: sin aplicación autenticadora; falta el código que le aparece en la app de su teléfono.
+    const verificado = await this.sb.rpc("rpc_panel_verificado");
+    if (verificado.error && verificado.error.code !== "PGRST202") throw new ErrorPanel(mensajeDeError(verificado.error));
+    if (!verificado.error && verificado.data !== true) return { fase: "codigo_app", expiraEn: null };
     let inactividadMin = 15;
     const { data: cfg } = await this.sb.from("configuracion").select("valor").eq("clave", "panel_inactividad_min").maybeSingle();
     if (cfg && typeof cfg.valor === "number" && cfg.valor > 0) inactividadMin = cfg.valor;
@@ -77,30 +80,28 @@ export class FuenteSupabase implements Fuente {
   }
 
   async entrar(correo: string, clave: string): Promise<Sesion> {
-    this.inscripcion = null;
     const { error } = await this.sb.auth.signInWithPassword({ email: correo.trim(), password: clave });
     if (error) throw new ErrorPanel(mensajeDeError(error));
     return this.estado();
   }
 
+  async pedirCodigoApp(): Promise<{ expiraEn: string | null }> {
+    const r = await this.rpc<{ expira_en?: string } | null>("rpc_panel_pedir_codigo");
+    return { expiraEn: r?.expira_en ?? null };
+  }
+
   async verificarCodigo(codigo: string): Promise<Sesion> {
-    let factorId = this.inscripcion?.factorId;
-    if (!factorId) {
-      const { data: f, error } = await this.sb.auth.mfa.listFactors();
-      if (error) throw new ErrorPanel(mensajeDeError(error));
-      factorId = f.totp[0]?.id;
-    }
-    if (!factorId) throw new ErrorPanel("No hay una aplicación autenticadora inscrita. Vuelva a entrar.");
-    const { error } = await this.sb.auth.mfa.challengeAndVerify({ factorId, code: codigo.replace(/\s/g, "") });
-    if (error) throw new ErrorPanel(mensajeDeError(error));
-    this.inscripcion = null;
+    const r = await this.rpc<{ ok: boolean; mensaje?: string }>("rpc_panel_confirmar_codigo", { p_codigo: codigo.replace(/\s/g, "") });
+    if (!r?.ok) throw new ErrorPanel(r?.mensaje ?? "El código no coincide. Revise el que le aparece en la app.");
     return this.estado();
   }
 
   async salir(): Promise<void> {
-    this.inscripcion = null;
     await this.sb.auth.signOut();
   }
+
+  async borrar(tabla: string, id: string, motivo: string) { await this.rpc("rpc_admin_borrar", { p_tabla: tabla, p_id: id, p_motivo: motivo }); }
+  async borrarTodo(confirmacion: string) { await this.rpc("rpc_admin_borrar_todo", { p_confirmacion: confirmacion }); }
 
   // ------------------------------------------------------------------------------------------- inicio
 

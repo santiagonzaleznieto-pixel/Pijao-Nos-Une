@@ -9,6 +9,7 @@ import { useApp } from "@/servicios/contexto";
 import { BotonOcultar } from "@/ui/BotonOcultar";
 import { SeguimientoJornada } from "@/ui/SeguimientoJornada";
 import { VigiaSos } from "@/ui/AlertasSos";
+import { CodigoPanelVigia } from "@/ui/CodigoPanel";
 import { Icono, type NombreIcono } from "@/ui/Icono";
 import { color, fuente, modoSol, radio, sombra, tl } from "@/ui/tema";
 
@@ -115,6 +116,7 @@ export default function Pestanas() {
       <Franja />
       <SeguimientoJornada />
       <VigiaSos />
+      <CodigoPanelVigia />
       <Tabs tabBar={(props) => <BarraInferior {...props} />} screenOptions={{ headerShown: false }}>
         <Tabs.Screen name="inicio" options={{ title: "Inicio" }} />
         <Tabs.Screen name="mapa" options={{ title: "Mapa" }} />

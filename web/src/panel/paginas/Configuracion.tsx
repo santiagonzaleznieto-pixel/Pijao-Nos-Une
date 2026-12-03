@@ -10,7 +10,7 @@ import { Aviso, Chip, Confirmar, Encabezado, esAdmin, Estado, Pestanas, SinPermi
 
 const PESTANAS = [
   ["valores", "Valores de control"], ["catalogos", "Catálogos"], ["textos", "Textos legales"],
-  ["calendario", "Calendario legal"], ["plantillas", "Plantillas de permisos"], ["integraciones", "Integraciones"],
+  ["calendario", "Calendario legal"], ["plantillas", "Plantillas de permisos"], ["integraciones", "Integraciones"], ["borrar", "Borrar datos"],
 ] as const;
 type Pestana = (typeof PESTANAS)[number][0];
 
@@ -26,7 +26,7 @@ export function Configuracion({ pestanaInicial }: { pestanaInicial?: string }) {
   return (
     <>
       <Encabezado titulo="Configuración del sistema" />
-      <p className="suave">Cada cambio exige la verificación en dos pasos y queda en la auditoría con el valor anterior y el nuevo.</p>
+      <p className="suave">Cada cambio queda en la auditoría con el valor anterior y el nuevo. Para entrar al panel se confirma el código que aparece en la app.</p>
       <Pestanas opciones={PESTANAS} valor={pestana} cambiar={(p) => { setPestana(p); history.replaceState(null, "", `#/configuracion/${p}`); }} />
       {pestana === "valores" && <Valores />}
       {pestana === "catalogos" && <Catalogos />}
@@ -34,6 +34,7 @@ export function Configuracion({ pestanaInicial }: { pestanaInicial?: string }) {
       {pestana === "calendario" && <Calendario />}
       {pestana === "plantillas" && <Plantillas />}
       {pestana === "integraciones" && <Integraciones />}
+      {pestana === "borrar" && <BorrarTodo />}
     </>
   );
 }
@@ -364,12 +365,33 @@ function Integraciones() {
         <ul>
           <li><strong>Base de datos, cuentas y archivos:</strong> Supabase, plan gratuito. El uso frente a los límites se ve en «Salud del sistema».</li>
           <li><strong>Mapas:</strong> OpenStreetMap recortado a Pijao (Protomaps), dentro de la app y sin conexión. Sin claves ni cobros.</li>
-          <li><strong>Verificación en dos pasos:</strong> aplicación autenticadora (TOTP). Sin SMS.</li>
+          <li><strong>Verificación en dos pasos:</strong> código de 6 números que aparece en la app Pijao Nos Une del teléfono de cada persona (sin aplicación autenticadora ni SMS).</li>
           <li><strong>Mensajes a ciudadanos (SMS, WhatsApp, correo masivo):</strong> no conectados, porque todos cobran. Los contactos se hacen a mano desde el teléfono del colaborador, con autorización.</li>
           <li><strong>Páginas públicas y este panel:</strong> GitHub Pages, gratis.</li>
           <li><strong>Respaldos:</strong> script propio en el computador del Administrador (tools/respaldo.ps1), cifrado.</li>
         </ul>
       </div>
     </>
+  );
+}
+
+/** 0026 (pedido del dueño): «borrar todos los datos» para empezar de cero. Solo el Administrador y con la frase exacta. */
+function BorrarTodo() {
+  const { fuente, perfil } = usePanel();
+  const accion = useAccion();
+  const [frase, setFrase] = useState("");
+  if (perfil.rol !== "admin") return null;
+  return (
+    <div className="tarjeta" style={{ borderColor: "#B42318" }}>
+      <h2>Borrar todos los datos</h2>
+      <p>Borra todas las casas, visitas, personas, autorizaciones, fotos, necesidades, tareas, eventos, jornadas y alertas. Se conservan las cuentas, las invitaciones, la configuración y la auditoría. <strong>No se puede deshacer.</strong> Cada teléfono borra lo suyo en la próxima sincronización.</p>
+      {accion.error && <Aviso tipo="error">{accion.error}</Aviso>}
+      <label htmlFor="frase-borrar">Para confirmar escriba BORRAR TODO</label>
+      <input id="frase-borrar" value={frase} onChange={(e) => setFrase(e.target.value)} autoComplete="off" />
+      <button type="button" className="boton" style={{ marginTop: 12, background: "#B42318" }} disabled={accion.ocupado || frase !== "BORRAR TODO"}
+              onClick={() => { if (window.confirm("¿Seguro? Se borran todos los datos de la campaña.")) void accion.ejecutar(() => fuente.borrarTodo(frase), "Se borraron todos los datos.").then((ok) => { if (ok) setFrase(""); }); }}>
+        Borrar todos los datos
+      </button>
+    </div>
   );
 }

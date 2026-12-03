@@ -22,6 +22,9 @@ export interface Latido {
 
 export interface TextoAcuerdo { tipo: string; version: string; contenido: string; borrador: boolean }
 
+/** 0026: código de entrada al panel web que muestra la app. */
+export interface CodigoPanel { id: string; codigo?: string; expira_en: string; telefono_nuevo?: boolean; mensaje?: string }
+
 /** Compara versiones «1.2.3». Devuelve true si a < b. */
 export function versionMenor(a: string, b: string | null | undefined): boolean {
   if (!b) return false;
@@ -172,6 +175,18 @@ export class ServicioSesion {
       await this.cliente.auth.signOut({ scope: "local" });
     }
     return l;
+  }
+
+  /** 0026: el código que pidió el panel web para entrar (solo en un teléfono de la misma persona registrado desde antes). */
+  async codigoPanel(): Promise<CodigoPanel | null> {
+    const { data, error } = await this.cliente.rpc("rpc_panel_codigo_para_app", { p_dispositivo: await this.identificadorDispositivo() });
+    if (error || !data) return null;
+    return data as CodigoPanel;
+  }
+
+  /** 0026: «No fui yo»: anula el código del panel. */
+  async rechazarCodigoPanel(id: string): Promise<void> {
+    await this.cliente.rpc("rpc_panel_rechazar_codigo", { p_id: id });
   }
 
   necesitaActualizar(versionMinima: string | null | undefined): boolean {

@@ -52,7 +52,7 @@ function fotoEjemplo(i: number): string {
 
 export class FuenteDemo implements Fuente {
   readonly modo = "demo" as const;
-  private fase: "fuera" | "codigo" | "dentro" = "fuera";
+  private fase: "fuera" | "codigo_app" | "dentro" = "fuera";
   private perfil: PerfilPanel;
 
   private gente: Colaborador[];
@@ -185,10 +185,24 @@ export class FuenteDemo implements Fuente {
 
   async estado(): Promise<Sesion> {
     if (this.fase === "fuera") return { fase: "fuera" };
-    if (this.fase === "codigo") return { fase: "codigo" };
+    if (this.fase === "codigo_app") return { fase: "codigo_app", expiraEn: null };
     return { fase: "dentro", perfil: this.perfil, inactividadMin: 15 };
   }
-  async entrar(): Promise<Sesion> { await espera(); this.fase = "codigo"; return this.estado(); }
+  async entrar(): Promise<Sesion> { await espera(); this.fase = "codigo_app"; return this.estado(); }
+  async pedirCodigoApp() { await espera(); return { expiraEn: new Date(Date.now() + 5 * 60_000).toISOString() }; }
+  async borrar(tabla: string, id: string, motivo: string) {
+    await espera();
+    if (this.perfil.rol !== "admin") throw new ErrorPanel("Solo el Administrador puede borrar datos");
+    if (tabla === "viviendas") this.puntos = this.puntos.filter((p) => p.id !== id);
+    this.auditar("admin_borrar", tabla, id, { motivo });
+  }
+  async borrarTodo(confirmacion: string) {
+    await espera();
+    if (this.perfil.rol !== "admin") throw new ErrorPanel("Solo el Administrador puede borrar datos");
+    if (confirmacion !== "BORRAR TODO") throw new ErrorPanel("Para borrar todo escriba exactamente: BORRAR TODO");
+    this.puntos = [];
+    this.auditar("admin_borrar_todo", "sistema", "", {});
+  }
   async verificarCodigo(codigo: string): Promise<Sesion> {
     await espera();
     if (!/^\d{6}$/.test(codigo.replace(/\s/g, ""))) throw new ErrorPanel("El código tiene 6 números (en la demostración sirve cualquiera).");

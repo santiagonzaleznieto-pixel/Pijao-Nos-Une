@@ -1,6 +1,7 @@
-// Ingreso al panel (17.5): la misma cuenta del teléfono y SIEMPRE la verificación en dos pasos con una aplicación
-// autenticadora gratuita (sin SMS: costo cero). La primera vez se inscribe la aplicación escaneando un QR.
-import { useState, type FormEvent } from "react";
+// Ingreso al panel (17.5). 0026 (pedido del dueño, 3 de diciembre de 2026): sin aplicación autenticadora. Después del
+// correo y la contraseña se escribe el código de 6 números que le aparece a la persona en la app Pijao Nos Une de su
+// teléfono (como GitHub). El código vence en 5 minutos y solo vale para esta pestaña.
+import { useEffect, useState, type FormEvent } from "react";
 import type { Fuente, Rol, Sesion } from "./datos/tipos";
 import { Aviso } from "./ui";
 
@@ -29,13 +30,15 @@ export function Entrar({ fuente, sesion, cambiar, usarDemo, aviso }: {
   const enviarCodigo = (ev: FormEvent) => { ev.preventDefault(); void intentar(() => fuente.verificarCodigo(codigo)); };
   const volver = async () => { await fuente.salir(); cambiar({ fase: "fuera" }); setClave(""); };
 
-  const campoCodigo = (
-    <>
-      <label htmlFor="codigo">Código de 6 números de la aplicación autenticadora</label>
-      <input id="codigo" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={7} required autoFocus
-             value={codigo} onChange={(e) => setCodigo(e.target.value)} style={{ fontSize: "1.4rem", letterSpacing: 6 }} />
-    </>
-  );
+  const [expira, setExpira] = useState<string | null>(null);
+  const [pedido, setPedido] = useState(false);
+  const pedirCodigo = async () => {
+    setError(null);
+    try { setExpira((await fuente.pedirCodigoApp()).expiraEn); setPedido(true); } catch (e) { setError((e as Error).message); }
+  };
+  // Al llegar a este paso se pide el código una sola vez (si ya había uno vigente, el servidor no crea otro).
+  useEffect(() => { if (sesion.fase === "codigo_app" && !pedido) void pedirCodigo(); }, [sesion.fase]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const hora = expira ? new Date(expira).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" }) : null;
 
   return (
     <main className="entrar">
@@ -48,7 +51,7 @@ export function Entrar({ fuente, sesion, cambiar, usarDemo, aviso }: {
         <>
           <form className="tarjeta" onSubmit={enviarClave}>
             <h1 style={{ fontSize: "1.3rem" }}>Entrar</h1>
-            <p className="suave pequeno">Use la misma cuenta de la app. Después le pediremos el código de su aplicación autenticadora.</p>
+            <p className="suave pequeno">Use la misma cuenta de la app. Después le pediremos el código que le aparece en la app de su teléfono.</p>
             <label htmlFor="correo">Correo</label>
             <input id="correo" type="email" autoComplete="username" required value={correo} onChange={(e) => setCorreo(e.target.value)} />
             <label htmlFor="clave">Contraseña</label>
@@ -66,32 +69,18 @@ export function Entrar({ fuente, sesion, cambiar, usarDemo, aviso }: {
         </>
       )}
 
-      {sesion.fase === "codigo" && (
+      {sesion.fase === "codigo_app" && (
         <form className="tarjeta" onSubmit={enviarCodigo}>
-          <h1 style={{ fontSize: "1.3rem" }}>Verificación en dos pasos</h1>
-          <p>Abra su aplicación autenticadora y escriba el código de «Pijao Nos Une».</p>
-          {campoCodigo}
+          <h1 style={{ fontSize: "1.3rem" }}>Confirme que es usted</h1>
+          <p>Abra la app <strong>Pijao Nos Une</strong> en su teléfono: le aparece un código de 6 números. Escríbalo aquí.</p>
+          <p className="suave pequeno">La app debe estar abierta y con señal. Por seguridad, un teléfono recién instalado puede mostrar códigos unas horas después.{hora ? ` Este código vence a las ${hora}.` : ""}</p>
+          <label htmlFor="codigo">Código que le aparece en la app</label>
+          <input id="codigo" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={7} required autoFocus
+                 value={codigo} onChange={(e) => setCodigo(e.target.value)} style={{ fontSize: "1.4rem", letterSpacing: 6 }} />
           <div className="acciones" style={{ marginTop: 16 }}>
-            <button className="boton" disabled={ocupado}>{ocupado ? "Verificando…" : "Verificar"}</button>
+            <button className="boton" disabled={ocupado}>{ocupado ? "Verificando…" : "Entrar"}</button>
+            <button type="button" className="boton secundario" onClick={() => void pedirCodigo()}>Enviar otro código</button>
             <button type="button" className="boton secundario" onClick={volver}>Volver</button>
-          </div>
-        </form>
-      )}
-
-      {sesion.fase === "inscribir" && (
-        <form className="tarjeta" onSubmit={enviarCodigo}>
-          <h1 style={{ fontSize: "1.3rem" }}>Active la verificación en dos pasos</h1>
-          <ol>
-            <li>Instale una aplicación autenticadora gratuita en su teléfono (por ejemplo Aegis, Google Authenticator o Microsoft Authenticator).</li>
-            <li>En la aplicación, elija «Agregar» y escanee este código.</li>
-            <li>Escriba abajo el código de 6 números que aparece.</li>
-          </ol>
-          <div style={{ textAlign: "center" }}><span className="qr"><img src={sesion.qr} alt="Código QR para la aplicación autenticadora" /></span></div>
-          <p className="suave pequeno">¿No puede escanear? Escriba esta clave en la aplicación: <code style={{ overflowWrap: "anywhere" }}>{sesion.secreto}</code></p>
-          {campoCodigo}
-          <div className="acciones" style={{ marginTop: 16 }}>
-            <button className="boton" disabled={ocupado}>{ocupado ? "Verificando…" : "Activar y entrar"}</button>
-            <button type="button" className="boton secundario" onClick={volver}>Cancelar</button>
           </div>
         </form>
       )}

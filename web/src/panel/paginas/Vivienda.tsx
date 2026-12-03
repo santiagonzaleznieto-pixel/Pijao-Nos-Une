@@ -2,9 +2,10 @@
 // Usa la misma ficha del núcleo que la app (@nucleo/ficha). Las personas se ven enmascaradas (personas_v): nunca la
 // cédula, el teléfono completo ni la simpatía.
 import { useMemo } from "react";
-import { fichaCompleta, resumenCasa } from "@nucleo/ficha";
+import { fechaCorta, fichaCompleta, resumenCasa } from "@nucleo/ficha";
+import { etiqueta } from "@nucleo/catalogos";
 import type { CasaPanel } from "../datos/tipos";
-import { Aviso, Chip, Encabezado, Estado, useCarga, usePanel } from "../ui";
+import { Aviso, Chip, Encabezado, Estado, useAccion, useCarga, usePanel } from "../ui";
 
 // 0025: la postura de la casa (el color del mapa), con su nivel de chip.
 const NIVEL_CLASE: Record<string, "ok" | "alerta" | "critico" | "neutro"> = { apoya: "ok", duda: "alerta", otro: "critico", marcada: "neutro" };
@@ -121,7 +122,55 @@ function Detalle({ c }: { c: CasaPanel }) {
         ))}
       </div>
       <p className="suave pequeno">Los datos personales se ven enmascarados. Para ver los datos completos se necesita el permiso O-01 en la app, y cada acceso queda en la auditoría.</p>
+      <BorrarDatos c={c} />
     </>
+  );
+}
+
+/**
+ * 0026 (pedido del dueño): el Administrador borra desde el panel la casa con todo lo suyo, una visita o una persona.
+ * Se pide confirmar y un motivo; sale de los teléfonos en su próxima sincronización y queda en la auditoría.
+ */
+function BorrarDatos({ c }: { c: CasaPanel }) {
+  const { fuente, perfil } = usePanel();
+  const accion = useAccion();
+  if (perfil.rol !== "admin") return null;
+  const v = c.datos.vivienda;
+  const visitas = c.datos.visitas.filter((x) => !x.eliminado_en);
+  const personas = c.datos.personas.filter((x) => !x.eliminado_en && x.nombre_visible);
+  const borrar = (tabla: "viviendas" | "visitas" | "personas", id: string, que: string, despues?: () => void) => {
+    const motivo = window.prompt(`Va a borrar ${que}. No se puede deshacer.\n\nEscriba el motivo para confirmar:`);
+    if (!motivo || !motivo.trim()) return;
+    void accion.ejecutar(() => fuente.borrar(tabla, id, motivo.trim()), "Borrado. Sale de los teléfonos en su próxima sincronización.").then((ok) => {
+      if (ok) (despues ?? (() => location.reload()))();
+    });
+  };
+  return (
+    <section className="tarjeta" style={{ borderColor: "#B42318" }}>
+      <h2>Borrar datos (solo el Administrador)</h2>
+      <p className="suave pequeno">Lo borrado sale del panel y de los teléfonos del equipo, y queda en la auditoría. Los datos cifrados de las personas se borran de verdad.</p>
+      {accion.error && <Aviso tipo="error">{accion.error}</Aviso>}
+      {visitas.length > 0 && <h3 style={{ fontSize: "1rem" }}>Visitas</h3>}
+      {visitas.map((x) => (
+        <div key={String(x.id)} className="acciones" style={{ justifyContent: "space-between" }}>
+          <span>{fechaCorta(x.fecha)} · {etiqueta("C-02", String(x.resultado ?? ""))}</span>
+          <button type="button" className="boton secundario chico" disabled={accion.ocupado}
+                  onClick={() => borrar("visitas", String(x.id), `la visita del ${fechaCorta(x.fecha)}`)}>Borrar visita</button>
+        </div>
+      ))}
+      {personas.length > 0 && <h3 style={{ fontSize: "1rem" }}>Personas</h3>}
+      {personas.map((x) => (
+        <div key={String(x.id)} className="acciones" style={{ justifyContent: "space-between" }}>
+          <span>{String(x.nombre_visible)}</span>
+          <button type="button" className="boton secundario chico" disabled={accion.ocupado}
+                  onClick={() => borrar("personas", String(x.id), `a ${String(x.nombre_visible)} y sus datos`)}>Borrar persona</button>
+        </div>
+      ))}
+      <button type="button" className="boton" style={{ marginTop: 12, background: "#B42318" }} disabled={accion.ocupado}
+              onClick={() => borrar("viviendas", String(v.id), "esta casa con todas sus visitas, personas, necesidades y fotos", () => { location.hash = "#/mapa"; })}>
+        Borrar esta casa y todo lo suyo
+      </button>
+    </section>
   );
 }
 

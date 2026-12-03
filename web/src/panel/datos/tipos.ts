@@ -8,8 +8,9 @@ export interface PerfilPanel { id: string; nombre: string; rol: Rol; estado: str
 
 export type Sesion =
   | { fase: "fuera" }
-  | { fase: "codigo" }                                          // tiene la aplicación autenticadora: falta el código
-  | { fase: "inscribir"; qr: string; secreto: string }          // primera vez: escanear el QR y escribir el código
+  // 0026 (pedido del dueño, 3 de diciembre de 2026): sin aplicación autenticadora. Después de la contraseña se escribe
+  // el código de 6 números que le aparece a la persona en la app Pijao Nos Une de su teléfono.
+  | { fase: "codigo_app"; expiraEn: string | null }
   | { fase: "sin_permiso"; mensaje: string }
   | { fase: "dentro"; perfil: PerfilPanel; inactividadMin: number };
 
@@ -149,6 +150,11 @@ export interface Fuente {
   estado(): Promise<Sesion>;
   entrar(correo: string, clave: string): Promise<Sesion>;
   verificarCodigo(codigo: string): Promise<Sesion>;
+  /** 0026: pide (o vuelve a pedir) el código que aparece en la app. */
+  pedirCodigoApp(): Promise<{ expiraEn: string | null }>;
+  /** 0026: solo el Administrador, solo desde el panel verificado. */
+  borrar(tabla: "viviendas" | "visitas" | "personas" | "necesidades" | "fotos" | "eventos", id: string, motivo: string): Promise<void>;
+  borrarTodo(confirmacion: string): Promise<void>;
   salir(): Promise<void>;
   // resumen e inicio
   resumen(): Promise<Resumen>;
