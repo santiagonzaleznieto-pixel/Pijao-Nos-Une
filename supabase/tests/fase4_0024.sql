@@ -32,7 +32,7 @@ select pg_temp.afirmar(not has_function_privilege('anon', 'public.rpc_equipo_en_
                        and not has_function_privilege('authenticated', 'public._vigilar_terreno()', 'execute')
                        and not has_function_privilege('authenticated', 'public._ultima_senal(uuid)', 'execute'),
                        '0024: sin sesión no hay mapa del equipo y las funciones internas están cerradas');
-select pg_temp.afirmar((select valor #>> '{}' = '24' from public.configuracion where clave = 'esquema_version'), '0024: esquema_version = 24');
+select pg_temp.afirmar((select (valor #>> '{}')::int >= 24 from public.configuracion where clave = 'esquema_version'), '0024: esquema_version >= 24');
 
 -- Ana sale hace 3 horas (sin señal: la jornada llega después con su hora real), en pareja, y debía volver hace 1 hora.
 select pg_temp.como('00000000-0000-0000-0000-0000000000c1');

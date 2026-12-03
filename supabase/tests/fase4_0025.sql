@@ -19,7 +19,7 @@ grant execute on function pg_temp.como(uuid, text), pg_temp.afirmar(boolean, tex
 
 update public.perfiles set estado = 'activo', ultimo_acceso = now(), suspendido_auto_en = null
  where id in ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c2');
-select pg_temp.afirmar((select valor #>> '{}' = '25' from public.configuracion where clave = 'esquema_version'), '0025: esquema_version = 25');
+select pg_temp.afirmar((select (valor #>> '{}')::int >= 25 from public.configuracion where clave = 'esquema_version'), '0025: esquema_version >= 25');
 
 -- 1. La señal del teléfono de una cuenta que está entrando (acuerdos y curso) o que espera aprobación ya no ordena borrar.
 create or replace function pg_temp.latido_como(p_estado text, p_auto boolean default false) returns boolean language plpgsql as $$
