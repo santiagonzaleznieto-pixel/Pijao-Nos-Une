@@ -2,14 +2,14 @@
   "expo": {
     "name": "Pijao Nos Une",
     "slug": "pijao-nos-une",
-    "version": "0.25.0",
+    "version": "0.26.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "pijao",
     "userInterfaceStyle": "light",
     "android": {
       "package": "co.pijao.nosune",
-      "versionCode": 28,
+      "versionCode": 29,
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#122B52",
@@ -73,7 +73,14 @@
         }
       ],
       "expo-build-properties",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "La app usa sus fotos solo cuando usted elige una para un anuncio del equipo.",
+          "cameraPermission": "La app usa la cámara para la foto de fachada y para las fotos de los anuncios."
+        }
+      ]
     ],
     "extra": {
       "supabaseUrl": "https://hxodqzorvvlkzensrsjr.supabase.co",

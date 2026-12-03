@@ -1,5 +1,7 @@
 // P-19 Eventos del equipo (10.4): los próximos encuentros que organiza la campaña. Se descargan al teléfono, así que se ven
-// sin señal. Los crea el Director (o quien tenga O-10) en el panel. Recordatorio legal fijo: nada de obsequios.
+// sin señal. Los crea el Director, el Administrador (o quien tenga O-10) en el panel o, desde el 3 de diciembre de 2026,
+// también en la app («Programar evento»). Recordatorio legal fijo: nada de obsequios.
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
 import { etiqueta } from "@/core/catalogos";
@@ -11,7 +13,9 @@ type E = Record<string, any>;
 
 export default function Eventos() {
   const app = useApp();
+  const router = useRouter();
   const [eventos, setEventos] = useState<E[] | null>(null);
+  const puedeProgramar = Boolean(app.perfil?.tiene("O-10")) && !app.practica;
 
   useEffect(() => {
     (async () => {
@@ -25,8 +29,8 @@ export default function Eventos() {
 
   if (!eventos) return <Pantalla titulo="Eventos"><Cargando lista /></Pantalla>;
   return (
-    <Pantalla titulo="Eventos">
-      {!eventos.length ? <Vacio icono="calendario" titulo="No hay eventos próximos" texto="Cuando el Director programe uno, aparece aquí. Funciona sin señal." /> : null}
+    <Pantalla titulo="Eventos" pie={puedeProgramar ? <Boton texto="Programar evento" icono="mas" onPress={() => router.push("/evento-nuevo")} /> : undefined}>
+      {!eventos.length ? <Vacio icono="calendario" titulo="No hay eventos próximos" texto={puedeProgramar ? "Toque «Programar evento» para crear el primero. Lo verá todo el equipo." : "Cuando el Director programe uno, aparece aquí. Funciona sin señal."} /> : null}
       {eventos.map((e, i) => (
         <View key={e.id} style={{ gap: 8 }}>
           {i === 0 || diaBogota(e.inicio) !== diaBogota(eventos[i - 1].inicio) ? <Etiqueta>{diaBogota(e.inicio) === diaBogota() ? "Hoy" : fechaConDia(e.inicio)}</Etiqueta> : null}

@@ -157,6 +157,11 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
 - [ ] **Respaldos** (`tools/respaldo.ps1 -Configurar` y `-Programar`): ahora el Administrador puede borrar datos desde el panel, y sin respaldo no hay vuelta atrás.
 - [ ] Leer `docs/Analisis-Seguridad-Diciembre-2026.md` y decidir qué se hace de la seguridad (huella en cada apertura, aprobación de teléfonos, llave de acceso con huella).
 
+### 14. Eventos y anuncios con foto desde la app (app 0.26.0)
+
+- [ ] **Autorizar la migración 0027** (anuncios con foto). Sin ella se pueden programar eventos y publicar anuncios sin foto; con foto da error.
+- [ ] **Instalar la 0.26.0** y probar: Más → Eventos → «Programar evento»; Más → Anuncios → «Publicar anuncio» con una foto, y verlo desde la cuenta de un colaborador.
+
 ### Lo que Claude ya dejó hecho o hace sin usted
 
 - Toda la construcción de la Fase 1: app, servidor, panel web y páginas públicas, con pruebas automáticas en cada cambio.
