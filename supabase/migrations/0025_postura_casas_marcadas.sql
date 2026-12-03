@@ -13,6 +13,7 @@
 --    datos de la casa que faltan (dirección, tipo, ocupación…). Solo se llenan los campos vacíos; nunca se reemplaza lo
 --    que ya estaba.
 -- 4. Cifras: la postura de las casas como clase de vivienda («vpostura:…»), con su lista al tocarla.
+-- 5. Las alertas de terreno dicen de quién son, para que la app no le avise a una persona de su propia jornada.
 
 -- ------------------------------------------------------------------ 1. señal del teléfono (rpc_latido)
 create or replace function public.rpc_latido(p jsonb) returns jsonb
@@ -144,5 +145,28 @@ begin
   d := replace(d, a, a || chr(10) || '      ''vpostura:'' || coalesce(vi.postura, ''sin_dato''),');
   execute d;
 end $$;
+
+-- ------------------------------------------------------------------ 5. alertas de terreno: de quién es cada una
+-- La app no debe avisarle a una persona de su propia jornada (el 2 de diciembre el Administrador recibió muchas veces la
+-- alerta «de noche» de una jornada de prueba que él mismo abrió). Igual que en 0024, más «usuario_id».
+create or replace function public.rpc_alertas_terreno() returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  if not public.es_staff() then raise exception 'Solo el Director o el Administrador' using errcode = '42501'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('id', a.id, 'tipo', a.tipo, 'creada_en', a.creada_en, 'atendida_en', a.atendida_en,
+      'jornada_id', a.jornada_id, 'jornada_abierta', j.fin is null, 'usuario_id', a.usuario_id, 'nombre', pf.nombre_completo, 'celular', pf.celular,
+      'emergencia', pf.contacto_emergencia_nombre, 'emergencia_celular', pf.contacto_emergencia_celular,
+      'fin_previsto', j.fin_previsto, 'en_pareja', j.en_pareja, 'ultima_senal', public._ultima_senal(j.id),
+      'lat', u.lat, 'lng', u.lng, 'visto_en', u.tomada_en)
+      order by a.atendida_en is not null, a.creada_en desc)
+      from public.alertas_terreno a join public.jornadas j on j.id = a.jornada_id
+      left join public.perfiles pf on pf.id = a.usuario_id
+      left join lateral (select x.lat, x.lng, x.tomada_en from public.ubicaciones_jornada x where x.jornada_id = j.id
+                          order by x.tomada_en desc limit 1) u on true
+     where a.atendida_en is null or a.creada_en > now() - interval '7 days'), '[]'::jsonb);
+end $$;
+revoke all on function public.rpc_alertas_terreno() from public, anon;
+grant execute on function public.rpc_alertas_terreno() to authenticated;
 
 update public.configuracion set valor = '25', actualizado_en = now() where clave = 'esquema_version';

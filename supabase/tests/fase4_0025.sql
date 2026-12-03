@@ -118,6 +118,18 @@ create temp table _ve as select postura from public.viviendas where id = (select
 reset role;
 select pg_temp.afirmar((select postura = 'otro_candidato' from _ve), '0025: el colaborador lee la postura de la casa para pintar el mapa');
 
+-- 7. Las alertas de terreno dicen de quién son (la app no le avisa a una persona de su propia jornada).
+insert into public.jornadas (id, usuario_id, inicio) values ('bbbbbbbb-0025-4000-8000-0000000000aa', '00000000-0000-0000-0000-0000000000c1', now() - interval '1 hour');
+insert into public.alertas_terreno (jornada_id, usuario_id, tipo) values ('bbbbbbbb-0025-4000-8000-0000000000aa', '00000000-0000-0000-0000-0000000000c1', 'nocturna');
+select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
+set role authenticated;
+create temp table _al25 as select public.rpc_alertas_terreno() as r;
+reset role;
+select pg_temp.afirmar((select exists (select 1 from jsonb_array_elements(r) j where j ->> 'usuario_id' = '00000000-0000-0000-0000-0000000000c1' and j ->> 'tipo' = 'nocturna') from _al25),
+                       '0025: cada alerta de terreno dice de quién es');
+delete from public.alertas_terreno where jornada_id = 'bbbbbbbb-0025-4000-8000-0000000000aa';
+delete from public.jornadas where id = 'bbbbbbbb-0025-4000-8000-0000000000aa';
+
 -- Limpieza
 delete from public.tareas where vivienda_id = (select casa from _v);
 delete from public.consentimientos where vivienda_id = (select casa from _v);

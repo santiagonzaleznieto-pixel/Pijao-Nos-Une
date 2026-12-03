@@ -9,8 +9,8 @@
 -- SE CONSERVA: las cuentas (perfiles) y sus permisos, las invitaciones, la configuración, los catálogos, los textos
 -- legales, las zonas y la auditoría (es de solo agregar y queda como constancia del borrado).
 --
--- Después: la marca «datos_reinicio» hace que cada teléfono con la app 0.24.0 o más nueva borre lo que tiene guardado y
--- baje todo de nuevo (sin reenviar registros de prueba), y la versión mínima 0.24.0 bloquea las apps viejas.
+-- Después: la marca «datos_reinicio» hace que cada teléfono con la app 0.24.1 o más nueva borre lo que tiene guardado y
+-- baje todo de nuevo (sin reenviar registros de prueba), y la versión mínima 0.24.1 bloquea las apps viejas.
 -- Todo en una sola transacción: si algo falla, no se borra nada.
 
 begin;
@@ -28,7 +28,7 @@ values ('datos_reinicio', to_jsonb(to_char(now() at time zone 'utc', 'YYYY-MM-DD
 on conflict (clave) do update set valor = excluded.valor, descripcion = excluded.descripcion, actualizado_en = now();
 
 insert into public.configuracion (clave, valor, descripcion)
-values ('version_minima_app', '"0.24.0"', 'Versión mínima de la app: las anteriores muestran «Actualización obligatoria».')
+values ('version_minima_app', '"0.24.1"', 'Versión mínima de la app: las anteriores muestran «Actualización obligatoria».')
 on conflict (clave) do update set valor = excluded.valor, actualizado_en = now();
 
 commit;

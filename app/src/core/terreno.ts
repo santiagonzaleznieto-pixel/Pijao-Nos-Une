@@ -29,6 +29,8 @@ export interface MiembroTerreno {
 export interface AlertaTerreno {
   id: string;
   tipo: TipoAlertaTerreno;
+  /** 0025: de quién es la alerta (para no avisarle a la misma persona). */
+  usuario_id?: string | null;
   creada_en: string;
   atendida_en: string | null;
   jornada_id: string;
@@ -141,4 +143,33 @@ export function cajaEquipo(lista: Pick<MiembroTerreno, "lat" | "lng">[]): [[numb
 export function alertasNuevas(abiertas: Pick<AlertaTerreno, "id">[], vistas: readonly string[]): string[] {
   const ya = new Set(vistas);
   return abiertas.map((a) => a.id).filter((id) => !ya.has(id));
+}
+
+/** Las alertas de los demás (a nadie se le avisa de su propia jornada: el 2 de diciembre el Administrador recibió la
+ *  alerta «de noche» de una jornada de prueba que él mismo abrió). */
+export function alertasDeOtros<T extends Pick<AlertaTerreno, "usuario_id">>(abiertas: T[], miId: string | null | undefined): T[] {
+  return miId ? abiertas.filter((a) => a.usuario_id !== miId) : abiertas;
+}
+
+const CUERPO_ALERTA: Record<TipoAlertaTerreno, string> = {
+  no_regreso: "Una persona del equipo pasó su hora de regreso y no ha cerrado la jornada. Abra la app para ver quién.",
+  sin_senales: "Una persona del equipo lleva más de 2 horas sin dar señales. Abra la app para ver quién.",
+  nocturna: "Una persona del equipo sigue en jornada después de las 9 de la noche. Abra la app para ver quién.",
+};
+
+/**
+ * 3 de diciembre de 2026: qué notificar. Solo las alertas nuevas de los demás, una vez cada una, y con un texto que dice
+ * qué pasó (sin nombres ni ubicación, 3.5). Antes decía siempre «necesita una llamada» y se repetía varias veces.
+ */
+export function avisoTerreno(abiertas: Pick<AlertaTerreno, "id" | "tipo" | "usuario_id">[], vistas: readonly string[], miId: string | null | undefined):
+  { nuevas: string[]; titulo: string; cuerpo: string } | null {
+  const ya = new Set(vistas);
+  const nuevas = alertasDeOtros(abiertas, miId).filter((a) => !ya.has(a.id));
+  if (!nuevas.length) return null;
+  if (nuevas.length === 1) {
+    const t = nuevas[0].tipo;
+    return { nuevas: [nuevas[0].id], titulo: TEXTO_ALERTA[t]?.titulo ?? "Alerta de seguridad en terreno",
+      cuerpo: CUERPO_ALERTA[t] ?? "Alguien del equipo en terreno necesita atención. Abra la app para ver quién." };
+  }
+  return { nuevas: nuevas.map((a) => a.id), titulo: "Alertas de seguridad en terreno", cuerpo: `${nuevas.length} alertas del equipo en terreno. Abra la app para ver quiénes.` };
 }

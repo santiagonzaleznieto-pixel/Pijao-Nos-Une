@@ -1,5 +1,5 @@
 import {
-  alertasNuevas, cajaEquipo, deSeguridadPanel, detalleMiembro, estadoMiembro, haceTexto, iniciales, minutosDesde, ordenarEquipo,
+  alertasDeOtros, alertasNuevas, avisoTerreno, cajaEquipo, deSeguridadPanel, detalleMiembro, estadoMiembro, haceTexto, iniciales, minutosDesde, ordenarEquipo,
   type MiembroTerreno,
 } from "../terreno";
 
@@ -60,5 +60,15 @@ describe("equipo en terreno (0024)", () => {
     expect(iniciales("ana maría pérez")).toBe("AP");
     expect(iniciales("")).toBe("?");
     expect(alertasNuevas([{ id: "a" }, { id: "b" }], ["a"])).toEqual(["b"]);
+  });
+
+  test("notificaciones (3 de diciembre): una sola vez, nunca la propia y con el texto de lo que pasó", () => {
+    const a = [{ id: "a1", tipo: "nocturna" as const, usuario_id: "yo" }, { id: "a2", tipo: "sin_senales" as const, usuario_id: "otro" }];
+    expect(alertasDeOtros(a, "yo").map((x) => x.id)).toEqual(["a2"]);
+    expect(avisoTerreno(a, [], "yo")).toEqual({ nuevas: ["a2"], titulo: "Sin señales",
+      cuerpo: "Una persona del equipo lleva más de 2 horas sin dar señales. Abra la app para ver quién." });
+    expect(avisoTerreno(a, ["a2"], "yo")).toBeNull();                     // ya se avisó: no se repite
+    expect(avisoTerreno([a[0]], [], "yo")).toBeNull();                    // la propia jornada no se avisa
+    expect(avisoTerreno(a, [], null)?.titulo).toBe("Alertas de seguridad en terreno");
   });
 });

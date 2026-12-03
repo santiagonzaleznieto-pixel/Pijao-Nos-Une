@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { hora } from "@/core/formato";
-import { haceTexto, TEXTO_ALERTA, type AlertaTerreno } from "@/core/terreno";
+import { alertasDeOtros, haceTexto, TEXTO_ALERTA, type AlertaTerreno } from "@/core/terreno";
 import { cliente, useApp } from "@/servicios/contexto";
 import { atenderAlertaTerreno } from "@/servicios/equipo";
 import { sosAbiertos, vigilarSos, vigilarTerreno, type SosAbierto } from "@/servicios/vigiaSos";
@@ -34,10 +34,12 @@ export function useAlertasTerreno(notificar: boolean): { abiertas: AlertaTerreno
   const app = useApp();
   const [abiertas, setAbiertas] = useState<AlertaTerreno[]>([]);
   const atiende = Boolean(app.perfil?.esStaff) && !app.practica;
+  const miId = app.usuarioId;
   const revisar = useCallback(() => {
     if (!atiende || !app.conectado) return;
-    vigilarTerreno(cliente, app.almacen, notificar).then(setAbiertas).catch(() => undefined);
-  }, [atiende, app.conectado, app.almacen, notificar]);
+    // La propia jornada no se muestra ni se notifica a quien la tiene (3 de diciembre de 2026).
+    vigilarTerreno(cliente, app.almacen, notificar, miId).then((l) => setAbiertas(alertasDeOtros(l, miId))).catch(() => undefined);
+  }, [atiende, app.conectado, app.almacen, notificar, miId]);
   useEffect(() => {
     revisar();
     if (!atiende) return;
