@@ -142,11 +142,18 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
 
 ### 12. Empezar con datos reales: colores del mapa y casas marcadas (app 0.24.1)
 
-- [ ] **Autorizar la migración 0025 y el borrado de los datos de prueba** (`tools/reiniciar_datos.sql`). La 0025 arregla que una cuenta nueva se saliera sola al aceptar los acuerdos y guarda la postura de cada casa. El borrado deja el servidor en cero: se conservan las cuentas, las invitaciones, la configuración y la auditoría.
+- [x] **Migración 0025 aplicada y datos de prueba borrados el 3 de diciembre de 2026** (`tools/reiniciar_datos.sql`). La 0025 arregla que una cuenta nueva se saliera sola al aceptar los acuerdos y guarda la postura de cada casa. El borrado deja el servidor en cero: se conservan las cuentas, las invitaciones, la configuración y la auditoría.
 - [ ] **Instalar la 0.24.1 en TODOS los teléfonos** encima de la anterior (sin desinstalar). Después del borrado, las versiones viejas quedan bloqueadas con «Actualización obligatoria». Al abrirla con señal, cada teléfono borra lo de prueba que tenía guardado y baja todo de nuevo.
 - [ ] **Probar en un teléfono**: (1) la cuenta invitada acepta los acuerdos, hace el curso y entra; (2) Cifras y la ficha de una casa en el Mapa ya no parpadean; (3) «Registrar aquí» → «Solo marcar la casa» deja un punto gris; (4) otra persona lo toca → «Registrar la visita» → elige la postura y la casa cambia a verde, amarillo o rojo con candado; (5) una alerta de terreno llega UNA sola vez al Director y al Administrador, y nunca a quien tiene la jornada.
 - [ ] **Borrar las 3 fotos de prueba** del almacenamiento si el borrado no pudo (Supabase → Storage → «fotos»): las filas se borran con el script, pero los archivos solo se pueden quitar desde el tablero o la API de almacenamiento.
 - [ ] **Abogado:** la postura de cada casa («apoya», «en duda», «otro candidato») es dato de opinión política (sensible según la Ley 1581). La ve todo el equipo en el mapa, porque así lo pidió el dueño. Revisar si basta con la autorización verbal de la visita o si hace falta una autorización aparte, y si conviene que solo la vea la dirección.
+
+### 13. Panel sin aplicación autenticadora y borrado por el Administrador (app 0.25.0)
+
+- [ ] **Aprobar pasar los cambios a `main`** para publicar el panel nuevo: el que está en línea es del 18 de noviembre y todavía pide la aplicación autenticadora.
+- [ ] **Instalar la 0.25.0** en los teléfonos del Director y del Administrador. Para entrar al panel: correo y contraseña, y luego el código que aparece en la app (con la app abierta). Un teléfono recién registrado muestra códigos 6 horas después de registrarse.
+- [ ] **Respaldos** (`tools/respaldo.ps1 -Configurar` y `-Programar`): ahora el Administrador puede borrar datos desde el panel, y sin respaldo no hay vuelta atrás.
+- [ ] Leer `docs/Analisis-Seguridad-Diciembre-2026.md` y decidir qué se hace de la seguridad (huella en cada apertura, aprobación de teléfonos, llave de acceso con huella).
 
 ### Lo que Claude ya dejó hecho o hace sin usted
 

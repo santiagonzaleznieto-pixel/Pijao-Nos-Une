@@ -4,6 +4,7 @@
 \set ON_ERROR_STOP on
 \o /dev/null
 set client_min_messages = notice;
+set app.pii_key = 'llave-de-prueba-solo-para-el-ambiente-local-0123456789';   -- la misma de fase1_seguridad.sql
 
 -- Como una sesión concreta (el panel y la app de la misma persona tienen sesiones distintas).
 create or replace function pg_temp.como(p_uid uuid, p_ses text default 'ses-x') returns void language plpgsql as $$
