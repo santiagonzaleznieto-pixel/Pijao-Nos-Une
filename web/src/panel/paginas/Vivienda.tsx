@@ -6,6 +6,9 @@ import { fichaCompleta, resumenCasa } from "@nucleo/ficha";
 import type { CasaPanel } from "../datos/tipos";
 import { Aviso, Chip, Encabezado, Estado, useCarga, usePanel } from "../ui";
 
+// 0025: la postura de la casa (el color del mapa), con su nivel de chip.
+const NIVEL_CLASE: Record<string, "ok" | "alerta" | "critico" | "neutro"> = { apoya: "ok", duda: "alerta", otro: "critico", marcada: "neutro" };
+
 const NIVEL_ESTADO: Record<string, "ok" | "alerta" | "critico" | "neutro"> = {
   visitada_conversacion: "ok", visitada_sin_contacto: "alerta", requiere_seguimiento: "alerta", no_contactar: "critico",
 };
@@ -34,6 +37,7 @@ export function FichaRapida({ id, cerrar }: { id: string; cerrar: () => void }) 
                 <Foto url={fachada?.url} alto={96} />
                 <div>
                   <h3 style={{ margin: "0 0 4px", paddingRight: 24 }}>{r.titulo}</h3>
+                  {r.clase !== "no_contactar" && r.clase !== "sin_uso" && <Chip nivel={NIVEL_CLASE[r.clase] ?? "neutro"}>{r.claseTexto}</Chip>}{" "}
                   <Chip nivel={NIVEL_ESTADO[r.estadoClave] ?? "neutro"}>{r.estado}</Chip>
                   {r.lugar && <div className="suave pequeno" style={{ marginTop: 4 }}>{r.lugar}</div>}
                 </div>
@@ -80,6 +84,7 @@ function Detalle({ c }: { c: CasaPanel }) {
   return (
     <>
       <Encabezado titulo={r.titulo}>
+        {r.clase !== "no_contactar" && r.clase !== "sin_uso" && <Chip nivel={NIVEL_CLASE[r.clase] ?? "neutro"}>{r.claseTexto}</Chip>}
         <Chip nivel={NIVEL_ESTADO[r.estadoClave] ?? "neutro"}>{r.estado}</Chip>
         {typeof v.lat === "number" && typeof v.lng === "number" && (
           <a className="boton secundario chico" target="_blank" rel="noopener noreferrer"

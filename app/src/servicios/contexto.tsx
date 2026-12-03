@@ -107,6 +107,20 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
   const enSegundoPlanDesde = useRef<number | null>(null);
   const uidRef = useRef<string | null>(null);
   uidRef.current = usuarioId;
+  // 3 de diciembre de 2026: la sincronización dependía de `ultimaSyncEn` y de `params`, que cambian en CADA sincronización:
+  // cada vuelta creaba una función nueva que volvía a sincronizar, sin parar. Las pantallas recargaban varias veces por
+  // segundo (Cifras y la ficha del mapa parpadeaban) y el teléfono le pedía datos al servidor una y otra vez. Ahora esos
+  // valores se leen de referencias y la sincronización solo cambia cuando cambia la base, la sesión o el modo práctica.
+  const paramsRef = useRef<Params>({});
+  paramsRef.current = params;
+  const ultimaSyncEnRef = useRef<string | null>(null);
+  ultimaSyncEnRef.current = ultimaSyncEn;
+  const perfilRef = useRef<PerfilDatos | null>(null);
+  perfilRef.current = perfilDatos;
+  const sincronizando = useRef<Promise<ResultadoSync | null> | null>(null);
+  const conectadoRef = useRef(true);
+  /** Guarda los parámetros solo si cambió su contenido (leerlos de la base da un objeto nuevo cada vez). */
+  const ponerParams = useCallback((p: Params) => setParams((prev) => (JSON.stringify(prev) === JSON.stringify(p) ? prev : p)), []);
   const telefonoModificado = useMemo(() => { try { return JailMonkey.isJailBroken(); } catch { return false; } }, []);
 
   // M6 / 5.16: sin capturas de pantalla en toda la app.
@@ -119,18 +133,18 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
       setPractica(p);
       const a = await AlmacenSqlite.abrir(p ? "practica" : "pijao");
       setAlmacen(a);
-      setParams(((await a.getMeta<Params>("params")) ?? {}) as Params);
+      ponerParams(((await a.getMeta<Params>("params")) ?? {}) as Params);
       const { data } = await cliente.auth.getSession();
       setUsuarioId(data.session?.user.id ?? null);
       setListo(true);
     })();
     const { data: sub } = cliente.auth.onAuthStateChange((_e, s) => setUsuarioId(s?.user.id ?? null));
     return () => sub.subscription.unsubscribe();
-  }, []);
+  }, [ponerParams]);
 
   const remoto = useMemo(() => (practica ? new RemotoPractica(() => uidRef.current) : new RemotoSupabase(cliente)), [practica]);
   const sesion = useMemo(() => (almacen ? new ServicioSesion(cliente, almacen, VERSION_APP, idDispositivo) : null), [almacen]);
-  const motor = useMemo(() => (almacen ? new MotorSync(almacen, remoto, () => uidRef.current, () => undefined, () => params) : null), [almacen, remoto, params]);
+  const motor = useMemo(() => (almacen ? new MotorSync(almacen, remoto, () => uidRef.current, () => undefined, () => paramsRef.current) : null), [almacen, remoto]);
 
   const refrescarCola = useCallback(async () => {
     if (almacen && usuarioId) setCola(await almacen.contarCola(usuarioId));
@@ -153,18 +167,25 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
 
   useEffect(() => { recargarPerfil(); }, [recargarPerfil]);
 
-  const sincronizar = useCallback(async () => {
-    if (!motor || !almacen || !usuarioId) return null;
+  const sincronizar = useCallback((): Promise<ResultadoSync | null> => {
+    if (!motor || !almacen || !usuarioId) return Promise.resolve(null);
+    if (sincronizando.current) return sincronizando.current;   // nunca dos a la vez: la que pide otra recibe la misma
+    const tarea = (async () => {
     const r = await motor.sincronizar();
     setUltimaSync(r);
     if (!r.sinConexion && !r.error) setUltimaSyncEn(new Date().toISOString());
-    setParams(((await almacen.getMeta<Params>("params")) ?? {}) as Params);
+    ponerParams(((await almacen.getMeta<Params>("params")) ?? {}) as Params);
     await refrescarCola();
-    setVersion((v) => v + 1);
-    if (sesion && !practica && !r.sinConexion) {
+    // Las pantallas recargan solo si algo cambió (y al recargar ya no vuelven a «Cargando…»).
+    if (r.enviados || r.descargados || r.fotos || r.cuarentena || r.reiniciado) setVersion((v) => v + 1);
+    if (r.reiniciado) recargarPerfil().catch(() => undefined);   // se borró todo lo local: se vuelve a guardar el perfil
+    // Una cuenta que está entrando (acuerdos y curso) o que espera al Director todavía no registra el teléfono: así el
+    // servidor viejo, que a esas cuentas les ordenaba borrar y cerrar la sesión, no las saca de la app.
+    const entrando = perfilRef.current?.estado === "aprobado" || perfilRef.current?.estado === "pendiente";
+    if (sesion && !practica && !r.sinConexion && !entrando) {
       try {
         const c = await almacen.contarCola(usuarioId);
-        const l = await sesion.latido({ colaPendiente: c.pendientes + c.cuarentena, ultimaSincronizacion: ultimaSyncEn, modelo: Device.modelName ?? undefined });
+        const l = await sesion.latido({ colaPendiente: c.pendientes + c.cuarentena, ultimaSincronizacion: ultimaSyncEnRef.current, modelo: Device.modelName ?? undefined });
         setActualizacionObligatoria(sesion.necesitaActualizar(l.version_minima));
         if (l.borrar_datos) { setUsuarioId(null); setAvisos([]); setVersion((v) => v + 1); }
         else {
@@ -193,20 +214,28 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
       } catch { /* las métricas nunca frenan el trabajo de campo */ }
     }
     return r;
-  }, [motor, almacen, usuarioId, sesion, practica, refrescarCola, ultimaSyncEn]);
+    })().finally(() => { sincronizando.current = null; });
+    sincronizando.current = tarea;
+    return tarea;
+  }, [motor, almacen, usuarioId, sesion, practica, refrescarCola, recargarPerfil, ponerParams]);
+  const sincronizarRef = useRef(sincronizar);
+  sincronizarRef.current = sincronizar;
 
-  // 17.3: sincronización automática al recuperar la señal y cada 5 minutos con la app abierta.
+  // 17.3: sincronización automática al abrir, al RECUPERAR la señal (no cada vez que el teléfono repite que hay señal) y
+  // cada 5 minutos con la app abierta. Usa la referencia: el efecto no se repite cuando cambia la función.
   useEffect(() => {
-    if (!usuarioId) return;
-    sincronizar();
+    if (!usuarioId || !motor) return;
+    sincronizarRef.current();
     const sub = Network.addNetworkStateListener((s) => {
       const en = Boolean(s.isConnected && s.isInternetReachable !== false);
+      const antes = conectadoRef.current;
+      conectadoRef.current = en;
       setConectado(en);
-      if (en) sincronizar();
+      if (en && !antes) sincronizarRef.current();
     });
-    const t = setInterval(sincronizar, 5 * 60_000);
+    const t = setInterval(() => { sincronizarRef.current(); }, 5 * 60_000);
     return () => { sub.remove(); clearInterval(t); };
-  }, [usuarioId, sincronizar]);
+  }, [usuarioId, motor]);
 
   // 5.16 / 4.10: bloqueo con huella o rostro tras 2 minutos fuera de la app.
   useEffect(() => {
@@ -239,10 +268,10 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
     setPractica(activar);
     const a = await AlmacenSqlite.abrir(activar ? "practica" : "pijao");
     setAlmacen(a);
-    setParams(((await a.getMeta<Params>("params")) ?? {}) as Params);
+    ponerParams(((await a.getMeta<Params>("params")) ?? {}) as Params);
     setVersion((v) => v + 1);
     setListo(true);
-  }, []);
+  }, [ponerParams]);
 
   const descartarAviso = useCallback(async (id: string) => {
     setAvisos((a) => a.filter((x) => x.id !== id));
@@ -255,15 +284,19 @@ export function ProveedorApp({ children }: { children: ReactNode }) {
     await descartarAviso(aviso.id);
   }, [sesion, descartarAviso]);
 
+  // El perfil y «avisarCambio» se crean una sola vez por cambio real (antes, uno nuevo con cada cambio del contexto).
+  const perfil = useMemo(() => (perfilDatos ? new Perfil(perfilDatos) : null), [perfilDatos]);
+  const avisarCambio = useCallback(() => { refrescarCola(); setVersion((v) => v + 1); }, [refrescarCola]);
+  const urlFoto = useCallback(async (ruta: string) => (conectado && remoto.urlFoto ? remoto.urlFoto(ruta) : null), [conectado, remoto]);
+
   const valor = useMemo<ContextoApp | null>(() => (almacen && sesion ? {
-    listo, practica, usuarioId, perfil: perfilDatos ? new Perfil(perfilDatos) : null, params, almacen, sesion, conectado, bloqueado,
+    listo, practica, usuarioId, perfil, params, almacen, sesion, conectado, bloqueado,
     telefonoModificado, actualizacionObligatoria, cola, ultimaSync, ultimaSyncEn, version, sincronizar, recargarPerfil,
-    cambiarPractica, desbloquear, avisarCambio: () => { refrescarCola(); setVersion((v) => v + 1); },
-    urlFoto: async (ruta: string) => (conectado && remoto.urlFoto ? remoto.urlFoto(ruta) : null),
+    cambiarPractica, desbloquear, avisarCambio, urlFoto,
     avisos: practica ? [] : avisos, descartarAviso, noFuiYo, oculto, ocultarPantalla, metrica,
-  } : null), [remoto, listo, practica, usuarioId, perfilDatos, params, almacen, sesion, conectado, bloqueado, telefonoModificado,
-    actualizacionObligatoria, cola, ultimaSync, ultimaSyncEn, version, sincronizar, recargarPerfil, cambiarPractica, desbloquear, refrescarCola,
-    avisos, descartarAviso, noFuiYo, oculto, ocultarPantalla, metrica]);
+  } : null), [listo, practica, usuarioId, perfil, params, almacen, sesion, conectado, bloqueado, telefonoModificado,
+    actualizacionObligatoria, cola, ultimaSync, ultimaSyncEn, version, sincronizar, recargarPerfil, cambiarPractica, desbloquear, avisarCambio,
+    urlFoto, avisos, descartarAviso, noFuiYo, oculto, ocultarPantalla, metrica]);
 
   if (!valor) return null;
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;

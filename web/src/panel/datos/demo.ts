@@ -139,10 +139,13 @@ export class FuenteDemo implements Fuente {
       cola_pendiente: i === 2 ? 4 : 0, ultima_sincronizacion: haceDias(i === 2 ? 2 : 0, 1), espacio_libre_mb: 1800 - i * 400, bateria_pct: 80 - i * 15,
     }));
     const estados = ["por_visitar", "visitada_conversacion", "visitada_conversacion", "visitada_sin_contacto", "requiere_seguimiento", "no_contactar", "deshabitada"];
+    const posturas = ["apoya", "apoya", "duda", "otro_candidato"];   // 0025: las visitadas con conversación traen postura
     for (let i = 0; i < 260; i++) {
       const urbano = i < 180;
+      const estado = estados[Math.floor(azar() * estados.length)];
       this.puntos.push({
-        id: uuid(), estado: estados[Math.floor(azar() * estados.length)],
+        id: uuid(), estado,
+        postura: estado === "visitada_conversacion" || estado === "requiere_seguimiento" ? posturas[Math.floor(azar() * posturas.length)] : null,
         lat: urbano ? 4.3335 + (azar() - 0.5) * 0.008 : 4.29 + azar() * 0.08,
         lng: urbano ? -75.7045 + (azar() - 0.5) * 0.008 : -75.76 + azar() * 0.1,
         zona_id: urbano ? "z-centro" : "z-mina",
@@ -467,7 +470,7 @@ export class FuenteDemo implements Fuente {
     if (i < 0) return null;
     const p = this.puntos[i];
     const urbano = p.zona_id === "z-centro";
-    const vivienda = { id, lat: p.lat, lng: p.lng, estado: p.estado, zona_urbana_rural: urbano ? "urbana" : "rural",
+    const vivienda = { id, lat: p.lat, lng: p.lng, estado: p.estado, postura: p.postura ?? null, zona_urbana_rural: urbano ? "urbana" : "rural",
       direccion: urbano ? `Calle ${3 + (i % 9)} # ${2 + (i % 7)}-${10 + (i % 40)}` : null, nombre_finca: urbano ? null : ["La Esperanza", "El Mirador", "Buenavista"][i % 3],
       barrio_vereda: urbano ? "El Centro" : "Vereda La Mina", tipo_vivienda: urbano ? "casa_urbana" : "finca_rural", tenencia: ["propia", "arrendada"][i % 2],
       servicios: urbano ? ["agua_acueducto", "energia", "alcantarillado", "internet"] : ["agua_nacimiento", "energia", "pozo_septico"],

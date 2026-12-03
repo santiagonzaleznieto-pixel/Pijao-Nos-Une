@@ -9,7 +9,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import urlTrabajador from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { Protocol } from "pmtiles";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CATALOGOS } from "@nucleo/catalogos";
+import { claseCasa, COLOR_CLASE, contarClases, ICONO_CLASE, ORDEN_CLASES, TEXTO_CLASE } from "@nucleo/postura";
 import { detalleMiembro, estadoMiembro, haceTexto, ordenarEquipo, TEXTO_ALERTA, TEXTO_ESTADO, tieneUbicacion, type EstadoMiembro, type MiembroTerreno } from "@nucleo/terreno";
 import type { PuntoMapa, PuntoRecorrido } from "../datos/tipos";
 import { Aviso, Chip, Encabezado, Estado, useCarga, usePanel } from "../ui";
@@ -18,14 +18,8 @@ import { FichaRapida } from "./Vivienda";
 maplibregl.setWorkerUrl(urlTrabajador);
 let protocoloListo = false;
 
-// Colores de cada estado (5.6), los mismos de app/src/ui/tema.ts.
-const COLOR: Record<string, string> = {
-  por_visitar: "#8A8A8A", visitada_conversacion: "#7DB93F", visitada_sin_contacto: "#F2C230",
-  requiere_seguimiento: "#F7931E", no_contactar: "#000000", deshabitada: "#B0B0B0",
-  direccion_inexistente: "#B0B0B0", fuera_de_pijao: "#B0B0B0",
-};
+// 0025: el color de cada casa es su postura (los mismos íconos y colores de la app: @nucleo/postura y public/mapa/iconos).
 const CENTRO: [number, number] = [-75.7045, 4.3335];
-const ETIQUETA = Object.fromEntries(CATALOGOS["C-01"].opciones) as Record<string, string>;
 
 function estilo(conMapaBase: boolean, conPredios = false, conNumeros = false): StyleSpecification {
   const base: StyleSpecification = { version: 8, sources: {}, layers: [{ id: "fondo", type: "background", paint: { "background-color": "#F5F3EF" } }] };
@@ -114,12 +108,8 @@ function VistaMapa({ puntos, hayBase, hayPredios, hayNumeros }: { puntos: PuntoM
   const [equipoError, setEquipoError] = useState<string | null>(null);
   const [elegido, setElegido] = useState<string | null>(null);
   const [recorrido, setRecorrido] = useState<{ jornada: string; puntos: PuntoRecorrido[] } | null>(null);
-  const conteo = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const p of puntos) c[p.estado] = (c[p.estado] ?? 0) + 1;
-    return c;
-  }, [puntos]);
-  const visitadas = (conteo.visitada_conversacion ?? 0) + (conteo.visitada_sin_contacto ?? 0) + (conteo.requiere_seguimiento ?? 0);
+  const conteo = useMemo(() => contarClases(puntos), [puntos]);
+  const visitadas = puntos.length - conteo.marcada;
 
   useEffect(() => {
     if (!verEquipo) return;
@@ -156,16 +146,38 @@ function VistaMapa({ puntos, hayBase, hayPredios, hayNumeros }: { puntos: PuntoM
     mapa.on("load", () => {
       mapa.addSource("viviendas", {
         type: "geojson",
-        data: { type: "FeatureCollection", features: puntos.map((p) => ({ type: "Feature", properties: { estado: p.estado, id: p.id }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) },
+        data: { type: "FeatureCollection", features: puntos.map((p) => {
+          const clase = claseCasa(p);
+          return { type: "Feature", properties: { id: p.id, clase, color: COLOR_CLASE[clase], icono: ICONO_CLASE[clase] }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } };
+        }) },
       });
       mapa.addLayer({
         id: "viviendas", type: "circle", source: "viviendas",
         paint: {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 2.5, 17, 7],
-          "circle-color": ["match", ["get", "estado"], ...Object.entries(COLOR).flat(), "#8A8A8A"] as unknown as string,
+          "circle-color": ["get", "color"] as unknown as string,
           "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 1,
         },
       });
+      // De cerca, los mismos íconos de la app (casita verde, amarilla con «?», gris y candado rojo). Si alguno no carga,
+      // se quedan los puntos de color en todos los acercamientos.
+      void Promise.all(ORDEN_CLASES.map(async (c) => {
+        const n = ICONO_CLASE[c];
+        const r = await mapa.loadImage(new URL(`./mapa/iconos/${n}.png`, location.href).href);
+        if (!mapa.hasImage(n)) mapa.addImage(n, r.data, { pixelRatio: 3 });
+      })).then(() => {
+        if (mapaRef.current !== mapa) return;
+        mapa.addLayer({ id: "viviendas-icono", type: "symbol", source: "viviendas", minzoom: 15,
+          layout: { "icon-image": ["get", "icono"], "icon-allow-overlap": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 15, 0.7, 18, 1] } as never }, "recorrido");
+        mapa.setLayerZoomRange("viviendas", 0, 15);
+        mapa.on("click", "viviendas-icono", (e) => {
+          if (mapa.queryRenderedFeatures(e.point, { layers: ["equipo-punto"] }).length) return;
+          const id = e.features?.[0]?.properties?.id;
+          if (id) { setElegido(null); setSel(String(id)); }
+        });
+        mapa.on("mouseenter", "viviendas-icono", () => { mapa.getCanvas().style.cursor = "pointer"; });
+        mapa.on("mouseleave", "viviendas-icono", () => { mapa.getCanvas().style.cursor = ""; });
+      }, () => undefined);
       // 0024: recorrido de la persona elegida y el equipo en jornada encima de las casas.
       mapa.addSource("recorrido", { type: "geojson", data: ultimos.current.recorrido });
       mapa.addLayer({ id: "recorrido", type: "line", source: "recorrido", layout: { "line-cap": "round", "line-join": "round" },
@@ -188,7 +200,7 @@ function VistaMapa({ puntos, hayBase, hayPredios, hayNumeros }: { puntos: PuntoM
       if (hayPredios) {
         // Clic en un predio vacío (sin casa encima): muestra su código catastral, urbano o rural y su área.
         mapa.on("click", "predios-relleno", (e) => {
-          if (mapa.queryRenderedFeatures(e.point, { layers: ["viviendas", "equipo-punto"] }).length) return;
+          if (mapa.queryRenderedFeatures(e.point, { layers: ["viviendas", "equipo-punto", ...(mapa.getLayer("viviendas-icono") ? ["viviendas-icono"] : [])] }).length) return;
           const p = e.features?.[0]?.properties as Record<string, unknown> | undefined;
           if (!p?.codigo) return;
           const area = typeof p.area_m2 === "number" ? (p.area_m2 >= 10000 ? `${(p.area_m2 / 10000).toFixed(1)} ha` : `${p.area_m2} m²`) : "";
@@ -242,10 +254,12 @@ function VistaMapa({ puntos, hayBase, hayPredios, hayNumeros }: { puntos: PuntoM
   return (
     <>
       <div className="cuadricula" style={{ marginBottom: 12 }}>
-        <div className="tarjeta"><div className="suave">Viviendas conocidas</div><div className="cifra">{puntos.length}</div></div>
-        <div className="tarjeta"><div className="suave">Visitadas</div><div className="cifra">{visitadas}</div>
-          <div className="suave pequeno">{puntos.length ? Math.round((100 * visitadas) / puntos.length) : 0} % de cobertura</div></div>
-        <div className="tarjeta"><div className="suave">Por visitar</div><div className="cifra">{conteo.por_visitar ?? 0}</div></div>
+        <div className="tarjeta"><div className="suave">Viviendas conocidas</div><div className="cifra">{puntos.length}</div>
+          <div className="suave pequeno">{puntos.length ? Math.round((100 * visitadas) / puntos.length) : 0} % ya visitadas</div></div>
+        <div className="tarjeta"><div className="suave">Apoyan</div><div className="cifra" style={{ color: COLOR_CLASE.apoya }}>{conteo.apoya}</div>
+          <div className="suave pequeno">{conteo.duda} en duda · {conteo.otro} con otro candidato</div></div>
+        <div className="tarjeta"><div className="suave">Falta visitar</div><div className="cifra">{conteo.marcada}</div>
+          <div className="suave pequeno">marcadas o sin conversación</div></div>
         <div className="tarjeta"><div className="suave">Equipo en jornada ahora</div><div className="cifra">{equipo.length}</div>
           <div className="suave pequeno">{equipo.filter((m) => estadoMiembro(m) === "sos" || estadoMiembro(m) === "alerta").length} con alerta</div></div>
       </div>
@@ -264,8 +278,8 @@ function VistaMapa({ puntos, hayBase, hayPredios, hayNumeros }: { puntos: PuntoM
       )}
       <p className="suave pequeno">Haga clic en una casa para ver lo que se recogió de ella, o en un punto azul para ver a esa persona del equipo.</p>
       <div className="leyenda" aria-label="Leyenda">
-        {Object.entries(COLOR).filter(([k]) => conteo[k]).map(([k, c]) => (
-          <span key={k}><i style={{ background: c }} />{ETIQUETA[k] ?? k}: {conteo[k]}</span>
+        {ORDEN_CLASES.filter((k) => conteo[k]).map((k) => (
+          <span key={k} title={TEXTO_CLASE[k].detalle}><i style={{ background: COLOR_CLASE[k] }} />{TEXTO_CLASE[k].titulo}: {conteo[k]}</span>
         ))}
         {verEquipo && <>
           <span><i style={{ background: COLOR_MIEMBRO.al_dia }} />Persona en jornada</span>

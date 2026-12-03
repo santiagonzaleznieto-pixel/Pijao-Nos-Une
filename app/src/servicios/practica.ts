@@ -9,11 +9,20 @@ const ahora = () => new Date().toISOString();
 
 function ejemplo(): Record<string, Record<string, unknown>[]> {
   const estados = ["por_visitar", "visitada_conversacion", "visitada_sin_contacto", "requiere_seguimiento", "por_visitar", "no_contactar"];
-  const viviendas = Array.from({ length: 24 }, (_, i) => ({
-    id: `practica-v-${i}`, lat: BASE.lat + (Math.floor(i / 6) - 2) * 0.0007, lng: BASE.lng + ((i % 6) - 3) * 0.0007,
-    direccion: `Calle de práctica ${i + 1}`, barrio_vereda: "Barrio de práctica", estado: estados[i % estados.length],
-    calidad: i % 4 === 0 ? "amarillo" : "verde", actualizado_en: ahora(),
-  }));
+  // 0025: las visitadas con conversación traen postura (verde, amarillo, rojo) y las «por visitar» pares son casas solo
+  // marcadas (gris, sin dirección), para practicar los 4 colores del mapa y «Registrar la visita» en una casa marcada.
+  const posturas = ["apoya", "duda", "otro_candidato"];
+  const viviendas = Array.from({ length: 24 }, (_, i) => {
+    const estado = estados[i % estados.length];
+    const marcada = estado === "por_visitar" && i % 2 === 0;
+    return {
+      id: `practica-v-${i}`, lat: BASE.lat + (Math.floor(i / 6) - 2) * 0.0007, lng: BASE.lng + ((i % 6) - 3) * 0.0007,
+      direccion: marcada ? null : `Calle de práctica ${i + 1}`, barrio_vereda: "Barrio de práctica", estado,
+      tipo_vivienda: marcada ? null : "casa_urbana", es_reconocimiento: marcada, referencia: marcada ? "Casa de práctica marcada sin visitar" : null,
+      postura: ["visitada_conversacion", "requiere_seguimiento"].includes(estado) ? posturas[i % 3] : null,
+      calidad: i % 4 === 0 ? "amarillo" : "verde", actualizado_en: ahora(),
+    };
+  });
   // Las casas ya visitadas traen hogar, personas, visitas y necesidades para practicar con la ficha (P-10 y P-13).
   const nombres = [["Luz Mery", "Ríos", "mujer", 46], ["Carlos Andrés", "Ríos", "hombre", 49], ["Valentina", "Ríos", "mujer", 19],
                    ["Gloria Inés", "Salazar", "mujer", 63], ["Hernán", "Vélez", "hombre", 35], ["Diana", "Cardona", "mujer", 28]] as const;

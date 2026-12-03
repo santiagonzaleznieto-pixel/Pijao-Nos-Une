@@ -35,7 +35,16 @@ export type Evento =
 
 export interface ResultadoSync {
   enviados: number; cuarentena: number; fotos: number; descargados: number; sinConexion: boolean; error: string | null;
+  /** 0025: el servidor se reinició desde cero (marca «datos_reinicio»): se borró lo del teléfono y se bajó todo de nuevo. */
+  reiniciado?: boolean;
 }
+
+/**
+ * 0025: marca que pone el Administrador al borrar los datos de prueba del servidor (configuracion.datos_reinicio).
+ * Cuando cambia, el teléfono borra TODO lo que tiene guardado (también lo que no ha enviado, que eran pruebas) y vuelve a
+ * bajar lo del servidor, para que no reaparezcan casas ni personas borradas ni se reenvíen registros de prueba.
+ */
+export const CLAVE_REINICIO = "datos_reinicio";
 
 /** Espera creciente: 30 s, 1 min, 2 min, 4 min… hasta 1 hora. */
 export function esperaMs(intentos: number): number {
@@ -108,6 +117,8 @@ export class MotorSync {
     const uid = this.usuarioId();
     if (!uid) return r;
     try {
+      // Antes de enviar nada: si el servidor se reinició, lo viejo del teléfono no debe volver a subir.
+      r.reiniciado = await this.revisarReinicio();
       const envio = await this.enviar(uid);
       r.enviados = envio.enviados;
       r.cuarentena = envio.cuarentena;
@@ -123,6 +134,23 @@ export class MotorSync {
     }
     this.alEvento({ tipo: "sincronizado", resultado: r });
     return r;
+  }
+
+  // ------------------------------------------------------------ reinicio (0025)
+  private async revisarReinicio(): Promise<boolean> {
+    let filas: Record<string, unknown>[];
+    try {
+      filas = await this.remoto.cambios("configuracion", "clave", null, null, LOTE);
+    } catch (e) {
+      if (e instanceof SinConexion) throw e;
+      return false;   // cualquier otro problema lo atiende el envío (por ejemplo, la sesión vencida)
+    }
+    const valor = filas.find((f) => f.clave === CLAVE_REINICIO)?.valor;
+    const marca = valor == null || valor === "" ? null : typeof valor === "string" ? valor : JSON.stringify(valor);
+    if (!marca || (await this.almacen.getMeta<string>("datos_reinicio_visto")) === marca) return false;
+    await this.almacen.borrarTodo();
+    await this.almacen.setMeta("datos_reinicio_visto", marca);
+    return true;
   }
 
   // ------------------------------------------------------------ envío

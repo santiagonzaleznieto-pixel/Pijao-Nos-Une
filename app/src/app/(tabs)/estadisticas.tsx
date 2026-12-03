@@ -3,7 +3,7 @@
 // lista de esas personas («Mujeres», «Discapacidad · Física», «Sin internet»…). El Director y el Administrador ven toda
 // la campaña; cada colaborador, lo que él registró. Los datos sensibles, solo con O-02.
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { armarTemas, rangoPeriodo, type Cifra, type Destino, type Fila, type Tema } from "@/core/cifras";
 import { useApp } from "@/servicios/contexto";
@@ -36,9 +36,15 @@ export default function Cifras() {
   const filtros: FiltrosCifras = { ...rangoPeriodo(periodo), ...(lugar !== "todo" ? { lugar } : {}) };
   const clave = JSON.stringify(filtros);
 
+  // «Cargando…» solo al cambiar de periodo o de lugar. Cuando llegan datos nuevos se actualiza encima de lo que se ve
+  // (antes la pantalla parpadeaba con cada sincronización). Una respuesta vieja que llega tarde no pisa a la nueva.
+  const ultimaClave = useRef<string | null>(null);
+  const pedido = useRef(0);
   const cargar = useCallback(async () => {
-    setTemas(null);
+    if (ultimaClave.current !== clave) { ultimaClave.current = clave; setTemas(null); }
+    const n = ++pedido.current;
     const r = await cargarCifras(entorno, JSON.parse(clave) as FiltrosCifras);
+    if (n !== pedido.current) return;
     setAlcance(r.datos.alcance);
     setAviso(r.aviso ?? null);
     setTemas(armarTemas(r.datos, { predios: INFO_PREDIOS.predios }));

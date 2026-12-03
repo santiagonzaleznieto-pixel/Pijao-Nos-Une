@@ -140,6 +140,14 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
 - [ ] **Definir quién atiende las alertas de terreno** («No ha regresado», «Sin señales», «En terreno de noche»): llegan al Director y al Administrador en la app (con la app abierta) y en el panel (franja naranja). Los tiempos se pueden cambiar: 20 minutos después de la hora de regreso, 2 h 15 min sin señales y de 9 p. m. a 5 a. m.
 - [ ] **Abogado:** revisar que el equipo sepa (en los acuerdos de ingreso) que durante la jornada su ubicación la ven el Director y el Administrador, también con el teléfono bloqueado, y que fuera de la jornada nadie la ve.
 
+### 12. Empezar con datos reales: colores del mapa y casas marcadas (app 0.24.0)
+
+- [ ] **Autorizar la migración 0025 y el borrado de los datos de prueba** (`tools/reiniciar_datos.sql`). La 0025 arregla que una cuenta nueva se saliera sola al aceptar los acuerdos y guarda la postura de cada casa. El borrado deja el servidor en cero: se conservan las cuentas, las invitaciones, la configuración y la auditoría.
+- [ ] **Instalar la 0.24.0 en TODOS los teléfonos** encima de la anterior (sin desinstalar). Después del borrado, las versiones viejas quedan bloqueadas con «Actualización obligatoria». Al abrirla con señal, cada teléfono borra lo de prueba que tenía guardado y baja todo de nuevo.
+- [ ] **Probar en un teléfono**: (1) la cuenta invitada acepta los acuerdos, hace el curso y entra; (2) Cifras y la ficha de una casa en el Mapa ya no parpadean; (3) «Registrar aquí» → «Solo marcar la casa» deja un punto gris; (4) otra persona lo toca → «Registrar la visita» → elige la postura y la casa cambia a verde, amarillo o rojo con candado.
+- [ ] **Borrar las 3 fotos de prueba** del almacenamiento si el borrado no pudo (Supabase → Storage → «fotos»): las filas se borran con el script, pero los archivos solo se pueden quitar desde el tablero o la API de almacenamiento.
+- [ ] **Abogado:** la postura de cada casa («apoya», «en duda», «otro candidato») es dato de opinión política (sensible según la Ley 1581). La ve todo el equipo en el mapa, porque así lo pidió el dueño. Revisar si basta con la autorización verbal de la visita o si hace falta una autorización aparte, y si conviene que solo la vea la dirección.
+
 ### Lo que Claude ya dejó hecho o hace sin usted
 
 - Toda la construcción de la Fase 1: app, servidor, panel web y páginas públicas, con pruebas automáticas en cada cambio.

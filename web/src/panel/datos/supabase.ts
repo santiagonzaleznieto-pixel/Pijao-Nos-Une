@@ -257,14 +257,20 @@ export class FuenteSupabase implements Fuente {
     };
   }
 
-  async puntosMapa() {
+  private sinPostura = false;   // 0025: el servidor todavía no tiene la columna «postura»
+  async puntosMapa(): Promise<PuntoMapa[]> {
     // Supabase entrega máximo 1.000 filas por consulta: se pide por tramos (Pijao tiene unas pocas miles de viviendas).
     const todos: PuntoMapa[] = [];
-    for (let desde = 0; desde < 20000; desde += 1000) {
-      const tramo = await this.leer<PuntoMapa[]>(this.sb.from("viviendas").select("id,lat,lng,estado,zona_id")
-        .order("id").range(desde, desde + 999));
-      todos.push(...tramo);
-      if (tramo.length < 1000) break;
+    const columnas = this.sinPostura ? "id,lat,lng,estado,zona_id" : "id,lat,lng,estado,zona_id,postura";
+    try {
+      for (let desde = 0; desde < 20000; desde += 1000) {
+        const tramo = await this.leer<PuntoMapa[]>(this.sb.from("viviendas").select(columnas).order("id").range(desde, desde + 999));
+        todos.push(...tramo);
+        if (tramo.length < 1000) break;
+      }
+    } catch (e) {
+      if (!this.sinPostura && /postura/i.test(e instanceof Error ? e.message : String(e))) { this.sinPostura = true; return this.puntosMapa(); }
+      throw e;
     }
     return todos;
   }

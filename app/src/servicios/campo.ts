@@ -5,8 +5,39 @@ import { nuevoId } from "../core/ids";
 import { estadoViviendaPorResultado, iso } from "../core/reglas";
 import { edad } from "../core/validadores";
 import { borradorDesdeRechazo } from "../core/envio";
-import { construirPayload, type Borrador } from "../core/visita";
+import { posturaValida } from "../core/postura";
+import { construirPayload, rutaFoto, type Borrador } from "../core/visita";
 import type { Almacen } from "../datos/tipos";
+
+/** 0025: datos de una casa que solo se marca en el mapa (sondeo de una vereda), sin visita. */
+export interface CasaMarcada {
+  usuarioId: string; lat: number; lng: number; precision_m?: number | null; altitud_m?: number | null; manual: boolean;
+  barrio_vereda?: string | null; zona_urbana_rural?: "urbana" | "rural" | null; referencia?: string | null;
+  foto?: { id: string; archivo: string; tam_bytes?: number; tomada_en?: string; con_personas?: boolean } | null;
+  dispositivo?: { lat?: number | null; lng?: number | null };
+}
+
+/**
+ * 0025: «Solo marcar la casa». Queda como punto gris en el mapa de todo el equipo para que otra persona la visite
+ * después. Va por rpc_registrar_reconocimiento (sin personas ni datos del hogar); sin señal, sale sola cuando haya.
+ */
+export async function guardarCasaMarcada(almacen: Almacen, c: CasaMarcada): Promise<string> {
+  const id = nuevoId();
+  const ahora = iso();
+  const referencia = String(c.referencia ?? "").trim().slice(0, 300) || null;
+  const vivienda = {
+    id, lat: c.lat, lng: c.lng, precision_m: c.manual ? null : c.precision_m ?? null, altitud_m: c.altitud_m ?? null,
+    fuente_ubicacion: c.manual ? "manual" : "gps", barrio_vereda: c.barrio_vereda || null, zona_urbana_rural: c.zona_urbana_rural || null, referencia,
+  };
+  const fotos = c.foto ? [{ id: c.foto.id, tipo: "fachada", lat: c.dispositivo?.lat ?? c.lat, lng: c.dispositivo?.lng ?? c.lng,
+    tomada_en: c.foto.tomada_en ?? ahora, tam_bytes: c.foto.tam_bytes, con_personas: Boolean(c.foto.con_personas) }] : [];
+  const itemId = nuevoId();
+  await almacen.encolar({ id: itemId, tipo: "registrar_reconocimiento", payload: { vivienda, fotos }, usuario_id: c.usuarioId, depende_de: null });
+  if (c.foto) await almacen.encolarSubida({ id: c.foto.id, outbox_id: itemId, archivo: c.foto.archivo, ruta: rutaFoto(id, c.foto.id), usuario_id: c.usuarioId });
+  await almacen.guardar("viviendas", { ...vivienda, estado: "por_visitar", es_reconocimiento: true, postura: null, creado_por: c.usuarioId,
+    calidad: c.foto ? "verde" : "amarillo", foto_local: c.foto?.archivo ?? null, creado_en: ahora, actualizado_en: ahora }, true);
+  return id;
+}
 
 export async function guardarBorrador(almacen: Almacen, b: Borrador) {
   await almacen.guardar("borradores", b as unknown as Record<string, unknown> & { id: string }, true);
@@ -26,7 +57,9 @@ export async function guardarVisita(almacen: Almacen, b: Borrador): Promise<{ co
   // servidor la rechazaría con «la vivienda no existe».
   let dependeDe: string | null = null;
   if (b.vivienda_existente && (await almacen.estaPendiente("viviendas", b.vivienda.id))) {
-    const creadora = (await almacen.listarCola(b.usuario_id)).find((i) => i.tipo === "registrar_visita" && i.estado !== "enviado"
+    // La que crea la casa puede ser una visita o una casa solo marcada (0025) que todavía no salió.
+    const creadora = (await almacen.listarCola(b.usuario_id)).find((i) => (i.tipo === "registrar_visita" || i.tipo === "registrar_reconocimiento")
+      && i.estado !== "enviado"
       && (i.payload as { vivienda?: { id?: string; solo_visita?: boolean } } | null)?.vivienda?.id === b.vivienda.id
       && !(i.payload as { vivienda?: { solo_visita?: boolean } }).vivienda?.solo_visita);
     dependeDe = creadora?.id ?? null;
@@ -38,10 +71,13 @@ export async function guardarVisita(almacen: Almacen, b: Borrador): Promise<{ co
   const ahora = iso();
   const estado = estadoViviendaPorResultado(b.visita.resultado);
   const previa = b.vivienda_existente ? await almacen.obtener("viviendas", b.vivienda.id) : null;
+  // 0025: con la postura la casa cambia de color en el mapa al instante (sin postura conserva la que tenía).
+  const postura = posturaValida(b.visita.postura);
   await almacen.guardar("viviendas", { ...(previa ?? {}), ...b.vivienda, estado, calidad: color, actualizado_en: ahora,
+    postura: postura ?? previa?.postura ?? null,
     foto_local: b.fotos.find((f) => f.tipo === "fachada")?.archivo_local ?? previa?.foto_local ?? null }, true);
   await almacen.guardar("visitas", { id: b.id, vivienda_id: b.vivienda.id, usuario_id: b.usuario_id, fecha: (b.visita.fecha as string) ?? b.creado_en,
-    resultado: b.visita.resultado, calidad: color, notas: b.visita.notas ?? null, actualizado_en: ahora }, true);
+    resultado: b.visita.resultado, postura, calidad: color, notas: b.visita.notas ?? null, actualizado_en: ahora }, true);
   if (b.hogar) await almacen.guardar("hogares", { ...b.hogar, vivienda_id: b.vivienda.id }, true);
   for (const p of b.personas) {
     // En la copia local solo queda la versión enmascarada (7.4); lo sensible viaja en la cola cifrada.

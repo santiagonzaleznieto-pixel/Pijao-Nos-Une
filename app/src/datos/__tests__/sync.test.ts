@@ -199,3 +199,31 @@ test("sin sesión no hace nada", async () => {
   await t.almacen.encolar(visita("1"));
   expect((await t.motor.sincronizar()).enviados).toBe(0);
 });
+
+// 0025: el Administrador borró los datos de prueba del servidor y puso la marca «datos_reinicio».
+test("reinicio del servidor: borra lo del teléfono ANTES de enviar y baja todo de nuevo, una sola vez", async () => {
+  const t = preparar();
+  await t.almacen.guardar("viviendas", { id: "vieja" });
+  await t.almacen.encolar(visita("prueba"));                          // un registro de prueba que no debe volver a subir
+  t.remoto.datos.configuracion = [{ clave: "datos_reinicio", valor: "2026-12-03T12:00:00Z", actualizado_en: "2026-12-03T12:00:00Z" }];
+  t.remoto.datos.viviendas = [{ id: "nueva", actualizado_en: "2026-12-03T12:05:00Z" }];
+  const r = await t.motor.sincronizar();
+  expect(r.reiniciado).toBe(true);
+  expect(r.enviados).toBe(0);
+  expect(t.remoto.llamadas.find((l) => l.nombre === "rpc_registrar_visita")).toBeUndefined();
+  expect(await t.almacen.obtener("viviendas", "vieja")).toBeNull();
+  expect(await t.almacen.obtener("viviendas", "nueva")).not.toBeNull();
+  // La siguiente sincronización ya no borra nada (lo nuevo se queda).
+  await t.almacen.encolar(visita("real"));
+  const r2 = await t.motor.sincronizar();
+  expect(r2.reiniciado).toBe(false);
+  expect(r2.enviados).toBe(1);
+});
+
+test("sin marca de reinicio no se borra nada", async () => {
+  const t = preparar();
+  await t.almacen.guardar("viviendas", { id: "v-1" });
+  t.remoto.datos.configuracion = [{ clave: "otra", valor: 1, actualizado_en: "2026-12-03T12:00:00Z" }];
+  expect((await t.motor.sincronizar()).reiniciado).toBe(false);
+  expect(await t.almacen.obtener("viviendas", "v-1")).not.toBeNull();
+});

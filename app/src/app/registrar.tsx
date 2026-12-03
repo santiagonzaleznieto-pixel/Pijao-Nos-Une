@@ -1,18 +1,21 @@
 // P-11 «Registrar aquí» (5.4, 5.5): muestreo del GPS, precisión (R-10), duplicados a menos de 15 m (R-08),
 // «No contactar» (R-21), distancia máxima (R-09) y ubicación manual con motivo hasta 100 m (R-12).
 // Diseño de la Fase 2: ondas mientras se toma la ubicación (2.7) y barra de precisión de tres tramos.
+// 0025: «Solo marcar la casa»: para el sondeo de una vereda, la casa queda como punto gris en el mapa de todo el equipo
+// (sin visita, sin personas) y otra persona la visita después.
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Text, View } from "react-native";
+import { Animated, Image, Modal, Text, View } from "react-native";
 import { opciones } from "@/core/catalogos";
-import { cercanos, haversineM } from "@/core/geo";
+import { cercanos, haversineM, zonaDePunto, type Geometria } from "@/core/geo";
 import { clasificarUbicacionManual, gpsAceptable, param } from "@/core/reglas";
 import { metricasGps } from "@/core/metricas";
 import { borradorVacio } from "@/core/visita";
-import { guardarBorrador } from "@/servicios/campo";
+import { guardarBorrador, guardarCasaMarcada } from "@/servicios/campo";
 import { useApp } from "@/servicios/contexto";
 import { calidadSenal, muestrear, pedirPermiso, type Lectura } from "@/servicios/gps";
-import { Aviso, Avatar, Boton, Enlace, Etiqueta, ItemLista, Opciones, Pantalla, Seccion, TituloMedio, Vacio } from "@/ui/componentes";
+import { CamaraFoto } from "@/ui/CamaraFoto";
+import { Aviso, Avatar, Boton, Campo, Enlace, Etiqueta, ItemLista, Opciones, Pantalla, Seccion, TituloMedio, Vacio } from "@/ui/componentes";
 import { useMovimientoReducido } from "@/ui/movimiento";
 import { color, fuente, tl } from "@/ui/tema";
 
@@ -69,11 +72,20 @@ export default function Registrar() {
   const [sinPermiso, setSinPermiso] = useState(false);
   const [duplicados, setDuplicados] = useState<{ punto: V; distancia: number }[]>([]);
   const [motivo, setMotivo] = useState<string | null>(null);
+  // 0025: solo marcar la casa
+  const [marcando, setMarcando] = useState(false);
+  const [referencia, setReferencia] = useState("");
+  const [foto, setFoto] = useState<{ id: string; archivo: string; tam_bytes?: number; tomada_en?: string; con_personas?: boolean } | null>(null);
+  const [camara, setCamara] = useState(false);
+  const [marcada, setMarcada] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
   const segundos = param(app.params, "gps_muestreo_seg");
   const radioDup = param(app.params, "radio_duplicados_m");
 
   useEffect(() => {
     (async () => {
+      setMidiendo(true);
       if (!(await pedirPermiso())) { setSinPermiso(true); setMidiendo(false); app.metrica("gps_error", null, "sin_permiso"); return; }
       const l = await muestrear(segundos, setLectura);
       setLectura(l);
@@ -86,7 +98,13 @@ export default function Registrar() {
         setDuplicados(cercanos(viviendas, punto.lat, punto.lng, radioDup));
       }
     })();
-  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [intento]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 0025: sondeo de una vereda: después de marcar una casa, la siguiente sin salir de la pantalla.
+  function otraCasa() {
+    setMarcada(false); setReferencia(""); setFoto(null); setLectura(null); setDuplicados([]); setError(null);
+    setIntento((i) => i + 1);
+  }
 
   const punto = manual ?? lectura;
   const precisionOk = gpsAceptable(lectura?.precision_m, app.params);
@@ -105,15 +123,66 @@ export default function Registrar() {
     router.replace({ pathname: "/visita", params: { borrador: b.id } });
   }
 
+  // 0025: la casa queda como punto gris en el mapa (sin visita). El barrio o la vereda salen del polígono si lo hay.
+  async function marcar() {
+    if (!punto || !app.usuarioId) return;
+    setError(null);
+    try {
+      const zonas = (await app.almacen.listar("zonas")) as { id: string; nombre: string; tipo: string; poligono?: Geometria }[];
+      const z = zonaDePunto(punto.lat, punto.lng, zonas);
+      await guardarCasaMarcada(app.almacen, {
+        usuarioId: app.usuarioId, lat: punto.lat, lng: punto.lng, precision_m: lectura?.precision_m, altitud_m: lectura?.altitud_m, manual: Boolean(manual),
+        barrio_vereda: z?.nombre ?? null, zona_urbana_rural: z ? (z.tipo === "vereda" ? "rural" : "urbana") : null,
+        referencia: q.predio ? [referencia.trim(), `Predio IGAC ${q.predio}`].filter(Boolean).join(" · ") : referencia,
+        foto, dispositivo: { lat: lectura?.lat, lng: lectura?.lng },
+      });
+    } catch (e) {
+      setError(`No se pudo guardar en el teléfono: ${(e as Error).message}. Inténtelo de nuevo.`);
+      return;
+    }
+    setMarcada(true);
+    app.avisarCambio();
+    app.sincronizar();
+  }
+
+  if (marcada) {
+    return (
+      <Pantalla pie={<>
+        {manual ? <Boton texto="Marcar otra casa en el mapa" icono="pin" onPress={() => router.replace("/mapa")} />
+          : <Boton texto="Marcar otra casa aquí" icono="pin" onPress={otraCasa} />}
+        <Boton texto="Volver al mapa" variante="suave" icono="mapa" onPress={() => router.replace("/mapa")} />
+      </>}>
+        <Vacio icono="check" tono="verde" titulo="Casa marcada"
+          texto={app.conectado ? "Ya aparece en gris en el mapa del equipo. Cualquiera puede tocarla y registrar la visita." : "Quedó en el teléfono y se enviará sola cuando haya señal. En el mapa ya aparece en gris."} />
+      </Pantalla>
+    );
+  }
+
+  if (camara) {
+    return (
+      <Modal animationType="slide" onRequestClose={() => setCamara(false)}>
+        <CamaraFoto sello={{ lat: lectura?.lat ?? punto?.lat ?? 0, lng: lectura?.lng ?? punto?.lng ?? 0, iniciales: (app.perfil?.d.nombre ?? "").split(" ").map((x) => x[0]).join("").slice(0, 3) }}
+          alCancelar={() => setCamara(false)}
+          alTomar={(f) => { setCamara(false); setFoto({ id: f.id, archivo: f.archivo, tam_bytes: f.tam_bytes, tomada_en: f.tomada_en, con_personas: f.con_personas }); }} />
+      </Modal>
+    );
+  }
+
   if (sinPermiso) {
     return <Pantalla><Vacio icono="pin" tono="naranja" titulo="Falta el permiso de ubicación" texto="La app necesita su ubicación para registrar la visita en el punto exacto de la casa. Actívela en los ajustes del teléfono." /></Pantalla>;
   }
 
+  const puntoListo = !midiendo && Boolean(punto) && !bloqueadaNoContactar && (Boolean(manual) || precisionOk);
   return (
     <Pantalla
-      pie={<>
+      pie={marcando ? <>
+        {error ? <Aviso tipo="error" texto={error} /> : null}
+        <Boton texto="Guardar la casa marcada" icono="pin" onPress={marcar} deshabilitado={!puntoListo} />
+        <Enlace centrado texto="Mejor registrar la visita completa" onPress={() => setMarcando(false)} />
+      </> : <>
         <Boton texto={duplicados.length ? "Es otra casa: registrar nueva" : "Registrar esta vivienda"} onPress={nueva}
-          deshabilitado={midiendo || !punto || bloqueadaNoContactar || (!manual && !precisionOk) || (Boolean(manual) && !motivo)} />
+          deshabilitado={!puntoListo || (Boolean(manual) && !motivo)} />
+        <Boton texto="Solo marcar la casa (sin visita)" variante="contorno" icono="pin" onPress={() => setMarcando(true)} deshabilitado={!puntoListo} />
         {!manual ? <Enlace centrado texto="Marcar el punto a mano en el mapa" onPress={() => router.replace("/mapa")} /> : null}
       </>}>
       <Ondas activas={midiendo} />
@@ -128,7 +197,18 @@ export default function Registrar() {
       {!midiendo && !manual && !precisionOk ? (
         <Aviso tipo="alerta" texto={`La señal del GPS está débil (más de ${param(app.params, "precision_min_m")} m). Muévase a un lugar abierto y vuelva a intentarlo, o mantenga presionado el punto exacto en el mapa.`} />
       ) : null}
-      {manual ? (
+      {marcando ? (
+        <Seccion titulo="Solo marcar la casa">
+          <Text style={{ fontFamily: fuente.texto, fontSize: tl(15), lineHeight: tl(22), color: color.textoSuave }}>
+            Queda como punto gris en el mapa de todo el equipo, sin visita ni datos de la familia. Quien pase después la toca y registra la visita.
+          </Text>
+          <Campo etiqueta="Punto de referencia para encontrarla (opcional)" value={referencia} onChangeText={setReferencia}
+            placeholder="Ej.: casa de tejas junto a la quebrada" />
+          {foto ? <Image source={{ uri: foto.archivo }} style={{ width: "100%", aspectRatio: 3 / 4, borderRadius: 18 }} accessibilityLabel="Foto de fachada de la casa marcada" /> : null}
+          <Boton texto={foto ? "Tomar otra foto de fachada" : "Foto de fachada (opcional)"} variante="suave" icono="camara" onPress={() => setCamara(true)} />
+          <Text style={{ fontFamily: fuente.textoMedio, fontSize: tl(13), color: color.textoSuave }}>Desde la calle y sin personas.</Text>
+        </Seccion>
+      ) : manual ? (
         <>
           {diferido ? <Aviso tipo="alerta" texto="Está a más de 100 m: el registro quedará como borrador pendiente de aprobación (R-12)." /> : null}
           <Opciones etiqueta="Motivo de la ubicación manual" opciones={opciones("C-20")} valor={motivo} onCambio={(v) => setMotivo(v as string)} />

@@ -3,6 +3,7 @@
 // La usan la app y el panel web (alias @nucleo), así ambos muestran lo mismo. Nunca muestra datos sensibles:
 // la simpatía y los datos completos (cédula, teléfono) no están en estas filas (personas_v los enmascara).
 import { etiqueta, type CodigoCatalogo } from "./catalogos";
+import { claseCasa, TEXTO_CLASE, type ClaseCasa } from "./postura";
 
 export type FilaDato = Record<string, unknown>;
 
@@ -30,6 +31,12 @@ export interface ResumenCasa {
   necesidades: string[];
   fotoFachada: FilaDato | null;
   calidad: string | null;
+  /** 0025: color de la casa en el mapa (postura) y su texto. */
+  clase: ClaseCasa;
+  claseTexto: string;
+  /** 0025: la casa solo se marcó (sin visitas todavía): el punto de referencia ayuda a encontrarla. */
+  soloMarcada: boolean;
+  referencia: string;
 }
 
 export interface Dato { etiqueta: string; valor: string }
@@ -53,7 +60,8 @@ export function fechaCorta(v: unknown): string {
 }
 
 export function tituloCasa(v: FilaDato): string {
-  return texto(v.direccion) || (texto(v.nombre_finca) ? `Finca ${texto(v.nombre_finca)}` : "") || "Vivienda sin dirección";
+  return texto(v.direccion) || (texto(v.nombre_finca) ? `Finca ${texto(v.nombre_finca)}` : "")
+    || (v.es_reconocimiento ? "Casa marcada, falta visitarla" : "Vivienda sin dirección");
 }
 
 const visibles = (personas: FilaDato[]) => personas.filter((p) => vivo(p) && p.estado !== "solicito_eliminacion" && texto(p.nombre_visible));
@@ -99,6 +107,10 @@ export function resumenCasa(d: DatosCasa): ResumenCasa {
     necesidades: temas,
     fotoFachada: fachadas[0] ?? null,
     calidad: texto(u?.calidad ?? v.calidad) || null,
+    clase: claseCasa(v),
+    claseTexto: TEXTO_CLASE[claseCasa(v)].titulo,
+    soloMarcada: !visitas.length && v.estado !== "no_contactar" && (Boolean(v.es_reconocimiento) || !texto(v.tipo_vivienda)),
+    referencia: texto(v.referencia),
   };
 }
 
@@ -111,6 +123,7 @@ export function fichaCompleta(d: DatosCasa): Seccion[] {
   const secciones: Seccion[] = [];
 
   const casa: Dato[] = [];
+  agregar(casa, "Postura", r.clase === "no_contactar" || r.clase === "sin_uso" ? "" : TEXTO_CLASE[r.clase].detalle);
   agregar(casa, "Estado", r.estado);
   agregar(casa, "Barrio o vereda", texto(v.barrio_vereda));
   agregar(casa, "Zona", v.zona_urbana_rural === "rural" ? "Rural" : v.zona_urbana_rural === "urbana" ? "Urbana" : "");

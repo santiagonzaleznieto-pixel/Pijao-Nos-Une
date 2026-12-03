@@ -1,8 +1,15 @@
 // Marcadores del mapa (5.6): cada punto tiene color Y forma, para distinguirlo aunque no se vean bien los colores.
 // Las imágenes están a 3x (assets/mapa) y se dibujan con icon-size 1/3. Los números de los grupos son imágenes porque
 // el mapa sin conexión no lleva fuentes descargadas. Generadas con el sistema de diseño (ver docs/Bitacora-del-Proyecto.md).
+import { COLOR_CLASE, ICONO_CLASE, ORDEN_CLASES, TEXTO_CLASE } from "../core/postura";
+
 /* eslint-disable @typescript-eslint/no-require-imports */
 export const IMAGENES_MAPA: Record<string, number> = {
+  // 0025: postura de cada casa (verde, amarillo, rojo con candado y gris)
+  "m-apoya": require("../../assets/mapa/m-apoya.png"),
+  "m-duda": require("../../assets/mapa/m-duda.png"),
+  "m-otro": require("../../assets/mapa/m-otro.png"),
+  "m-marcada": require("../../assets/mapa/m-marcada.png"),
   "m-por-visitar": require("../../assets/mapa/m-por-visitar.png"),
   "m-conversacion": require("../../assets/mapa/m-conversacion.png"),
   "m-sin-contacto": require("../../assets/mapa/m-sin-contacto.png"),
@@ -121,39 +128,32 @@ export const IMAGENES_MAPA: Record<string, number> = {
 /** Escala con la que se dibujan las imágenes (están a 3x). */
 export const ESCALA_IMAGEN = 1 / 3;
 
-/** Imagen de cada estado de vivienda (C-01). */
-export const ICONO_ESTADO: Record<string, string> = {
-  por_visitar: "m-por-visitar",
-  visitada_conversacion: "m-conversacion",
-  visitada_sin_contacto: "m-sin-contacto",
-  requiere_seguimiento: "m-seguimiento",
-  no_contactar: "m-no-contactar",
-  deshabitada: "m-deshabitada",
-  direccion_inexistente: "m-deshabitada",
-  fuera_de_pijao: "m-deshabitada",
-};
-
-/** Leyenda: lo que se explica en pantalla, en el orden de 5.6. */
+/** Leyenda (0025): los 4 colores de la postura, lo que no es postura y lo guardado sin enviar. */
 export const LEYENDA: [string, string][] = [
-  ["m-conversacion", "Conversación"], ["m-sin-contacto", "Sin contacto"], ["m-seguimiento", "Seguimiento"],
-  ["m-por-visitar", "Por visitar"], ["m-no-contactar", "No contactar"], ["m-deshabitada", "Sin uso"], ["m-pendiente", "Por enviar"],
+  ...ORDEN_CLASES.map((c) => [ICONO_CLASE[c], TEXTO_CLASE[c].titulo] as [string, string]),
+  ["m-pendiente", "Por enviar"],
 ];
 
-/** Grupos de estados para la burbuja de agrupación: gana el que más puntos tiene (5.6). */
+/** Grupos para la burbuja de agrupación (0025: por clase de casa): gana la clase que más puntos tiene (5.6). */
 export const GRUPOS_ESTADO: Record<string, string[]> = {
-  conversacion: ["visitada_conversacion"],
-  sin_contacto: ["visitada_sin_contacto"],
-  seguimiento: ["requiere_seguimiento"],
-  por_visitar: ["por_visitar"],
+  apoya: ["apoya"],
+  duda: ["duda"],
+  otro: ["otro"],
+  marcada: ["marcada"],
   no_contactar: ["no_contactar"],
 };
 
-/** Propiedades que suma cada grupo del mapa: cuántos puntos de cada estado tiene. */
-export const PROPIEDADES_GRUPO = Object.fromEntries(Object.entries(GRUPOS_ESTADO).map(([k, estados]) => [
-  `n_${k}`, ["+", ["case", ["in", ["get", "estado"], ["literal", estados]], 1, 0]],
+/** Propiedades que suma cada grupo del mapa: cuántos puntos de cada clase tiene. */
+export const PROPIEDADES_GRUPO = Object.fromEntries(Object.entries(GRUPOS_ESTADO).map(([k, clases]) => [
+  `n_${k}`, ["+", ["case", ["in", ["get", "clase"], ["literal", clases]], 1, 0]],
 ])) as Record<string, unknown>;
 
-/** Expresión de color de la burbuja según el estado dominante. */
+/** Color de la burbuja de cada grupo: el de la clase. */
+export const COLOR_GRUPO: Record<keyof typeof GRUPOS_ESTADO, string> = {
+  apoya: COLOR_CLASE.apoya, duda: COLOR_CLASE.duda, otro: COLOR_CLASE.otro, marcada: COLOR_CLASE.marcada, no_contactar: COLOR_CLASE.no_contactar,
+};
+
+/** Expresión de color de la burbuja según la clase dominante. */
 export function colorDominante(colores: Record<keyof typeof GRUPOS_ESTADO, string>, otro: string): unknown {
   const claves = Object.keys(GRUPOS_ESTADO);
   const casos: unknown[] = [];

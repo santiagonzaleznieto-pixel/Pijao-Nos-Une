@@ -82,7 +82,7 @@ import type { DatosCasa } from "@nucleo/ficha";
 /** Todo lo de una vivienda (P-10 y P-13) y enlaces temporales a sus fotos visibles. */
 export interface CasaPanel { datos: DatosCasa; fotos: { id: string; tipo: string; url: string | null }[] }
 
-export interface PuntoMapa { id: string; lat: number; lng: number; estado: string; zona_id: string | null }
+export interface PuntoMapa { id: string; lat: number; lng: number; estado: string; zona_id: string | null; postura?: string | null }
 
 export interface Resumen {
   pendientes: number; activos: number; invitacionesVigentes: number;

@@ -13,6 +13,7 @@ import { param } from "@/core/reglas";
 import { avisosDeNota, palabrasSospechosas, validarEdades } from "@/core/validadores";
 import { segundosRegistro, tipoRegistro } from "@/core/metricas";
 import { esquemaServidor } from "@/core/personas";
+import { POSTURAS } from "@/core/postura";
 import { borradorVacio, type Borrador, type PersonaBorrador } from "@/core/visita";
 import { guardarBorrador, guardarVisita } from "@/servicios/campo";
 import { useApp } from "@/servicios/contexto";
@@ -41,6 +42,8 @@ export default function Visita() {
   const [aut, setAut] = useState({ metodo: null as Metodo | null, registro: false, datos: false, contacto: false, simpatia: false, historia: false, firma: null as unknown, noVolver: false, sensibles: false });
   // 0022: los datos sensibles nuevos solo se piden cuando el servidor ya los acepta (si no, rechazaría la visita).
   const [conSensibles, setConSensibles] = useState(false);
+  // 0025: la postura de la casa (los 4 colores del mapa) solo se pide cuando el servidor ya la guarda.
+  const [conPostura, setConPostura] = useState(false);
   const [guardado, setGuardado] = useState<{ color: string; motivos: string[] } | null>(null);
   const [vistas, setVistas] = useState(0);
   const [necesidadInicial] = useState(() => nuevoId());
@@ -55,12 +58,13 @@ export default function Visita() {
       const config = await app.almacen.listar("configuracion");
       setCanales(canalesAtencion(config));
       setConSensibles(esquemaServidor(config) >= 22);
+      setConPostura(app.practica || esquemaServidor(config) >= 25);
       if (q.borrador) { setB((await app.almacen.obtener("borradores", q.borrador)) as unknown as Borrador); return; }
       if (q.vivienda && app.usuarioId) {
         const v = await app.almacen.obtener("viviendas", q.vivienda);
-        const nb = borradorVacio(app.usuarioId, { existente: v as { id: string } });
-        nb.paso = 2;
-        setB(nb);
+        // Empieza en «Antes de empezar» y «Siguiente» salta lo que no aplica. Antes abría en «Foto de fachada» (paso que
+        // se salta en una casa ya registrada) y obligaba a tomar otra foto en cada visita.
+        setB(borradorVacio(app.usuarioId, { existente: (v ?? { id: q.vivienda }) as { id: string } }));
       }
     })();
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,10 +79,11 @@ export default function Visita() {
   const soloPunto = RESULTADOS_SOLO_PUNTO.has(bb.visita.resultado ?? "");
   const conContacto = RESULTADOS_CON_CONTACTO.has(bb.visita.resultado ?? "");
 
-  // Pasos que se saltan: vivienda existente (6.7) y resultados sin contacto (solo el punto, 6.3).
+  // Pasos que se saltan: vivienda existente (6.7) y resultados sin contacto (solo el punto, 6.3). Una casa que solo se
+  // marcó (0025) se completa: se salta solo la ubicación, que ya quedó fija al marcarla.
   function saltar(i: number): boolean {
-    if (bb.vivienda_existente && (i === 1 || i === 3)) return true;
-    if (bb.vivienda_existente && i === 2) return true;
+    if (bb.vivienda_existente && i === 1) return true;
+    if (bb.vivienda_existente && !bb.completar && (i === 2 || i === 3)) return true;
     if (soloPunto && i >= 5 && i <= 10) return true;
     if (!bb.personas.length && i === 9) return true;
     return false;
@@ -93,6 +98,7 @@ export default function Visita() {
     if (i === 4) {
       if (!bb.visita.resultado) return "Elija el resultado del contacto.";
       if (conContacto && !bb.visita.autorizacion_verbal) return "Si hubo conversación, confirme la autorización verbal para registrar la visita.";
+      if (conContacto && conPostura && !bb.visita.postura) return "Elija cómo está esta casa frente a la campaña: así queda su color en el mapa.";
     }
     if (i === 5 && bb.hogar) {
       const r = validarEdades(bb.hogar.total_personas, bb.hogar.edades as Record<string, number>);
@@ -263,8 +269,16 @@ export default function Visita() {
 
       {paso === 4 ? (
         <>
-          <Opciones etiqueta="Resultado del contacto" opciones={opciones("C-02").filter(([k]) => k !== "direccion_erronea")} valor={bb.visita.resultado} onCambio={(v) => vis("resultado", v)} />
+          <Opciones etiqueta="Resultado del contacto" opciones={opciones("C-02").filter(([k]) => k !== "direccion_erronea")} valor={bb.visita.resultado}
+            onCambio={(v) => cambiar({ ...bb, visita: { ...bb.visita, resultado: v as string,
+              // sin conversación no hay postura: la casa conserva la que tenía (o sigue gris)
+              postura: RESULTADOS_CON_CONTACTO.has(String(v)) ? bb.visita.postura ?? null : null } })} />
           {conContacto ? <Casilla texto="La persona autorizó verbalmente registrar la visita" valor={bb.visita.autorizacion_verbal} onCambio={(v) => vis("autorizacion_verbal", v)} /> : null}
+          {conContacto && conPostura ? (
+            <Opciones etiqueta="¿Cómo está esta casa frente a la campaña? (el color en el mapa)" lista opciones={POSTURAS}
+              valor={(bb.visita.postura as string) ?? null} onCambio={(v) => vis("postura", v)} />
+          ) : null}
+          {conContacto && conPostura ? <Texto suave>Anote lo que la familia expresó, sin presionar ni preguntar por quién va a votar. Si no lo dijo, elija «Está en duda».</Texto> : null}
           {soloPunto ? <Aviso texto="Solo se guardan el punto, el estado y la foto de fachada, sin personas." /> : null}
         </>
       ) : null}
@@ -430,6 +444,7 @@ export default function Visita() {
           </View>
           <Seccion titulo="Resumen">
             <Dato etiqueta="Resultado" valor={etiqueta("C-02", bb.visita.resultado)} />
+            {bb.visita.postura ? <Dato etiqueta="Postura de la casa" valor={POSTURAS.find(([k]) => k === bb.visita.postura)?.[1] ?? String(bb.visita.postura)} /> : null}
             <Dato etiqueta="Personas" valor={String(bb.personas.length)} />
             <Dato etiqueta="Necesidades" valor={String(bb.necesidades.filter((n) => n.tema).length)} />
             <Dato etiqueta="Fotos" valor={String(bb.fotos.length)} ultimo />

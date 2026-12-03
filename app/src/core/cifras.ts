@@ -5,6 +5,7 @@
 import { etiqueta, opciones, type CodigoCatalogo } from "./catalogos";
 import { etiquetaClase, GRUPOS } from "./clasificaciones";
 import { PROPOSITOS } from "./consentimiento";
+import { POSTURAS_CIFRAS } from "./postura";
 
 type Mapa = Record<string, number>;
 
@@ -125,6 +126,9 @@ export function armarTemas(d: Estadisticas, o: { predios?: number } = {}): Tema[
         destino: { titulo: "Con puesto de votación", clase: "puesto:con_puesto" } },
     ],
     secciones: [
+      // 0025: la postura de las casas (los 4 colores del mapa); tocar una barra abre la lista de las personas de esas casas.
+      ...(Object.keys(v).some((k) => k.startsWith("vpostura:")) ? [{ titulo: "Postura de las casas", nota: "Según la última visita con conversación.",
+        filas: deVivienda("vpostura", v, POSTURAS_CIFRAS, "Casas") }] : []),
       { titulo: "¿Vota en Pijao?", filas: deClases("vota", c) },
       ...(nec ? [{ titulo: "Lo más pedido", filas: deVivienda("ntema", v, cat("C-08"), "Necesidad").slice().sort((a, b) => b.n - a.n).slice(0, 5) }] : []),
     ],

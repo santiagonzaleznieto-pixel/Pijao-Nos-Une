@@ -40,15 +40,16 @@ async function prepararLetras(): Promise<string> {
   if (!destino.exists) await Promise.resolve(new File(a.localUri ?? a.uri).copy(destino) as unknown);
   return `${new Directory(Paths.document, "letras").uri.replace(/\/?$/, "/")}{fontstack}/{range}.pbf`;
 }
-import { ESCALA_IMAGEN, ICONO_ESTADO, IMAGENES_MAPA, LEYENDA, NUMERO_GRUPO, PROPIEDADES_GRUPO, colorDominante } from "@/ui/marcadoresMapa";
+import { claseCasa, COLOR_CLASE, ICONO_CLASE, type ClaseCasa } from "@/core/postura";
+import { COLOR_GRUPO, ESCALA_IMAGEN, IMAGENES_MAPA, LEYENDA, NUMERO_GRUPO, PROPIEDADES_GRUPO, colorDominante } from "@/ui/marcadoresMapa";
 import { curvaSuave, useMovimientoReducido } from "@/ui/movimiento";
 import { color, espacio, fuente, modoSol, radio, sombra, tl } from "@/ui/tema";
 
-type V = Record<string, unknown> & { id: string; lat: number; lng: number; estado?: string };
-const FILTROS: [string, string][] = [["todas", "Todas"], ["mias", "Solo lo mío"], ["pendientes", "Por visitar"], ["seguimiento", "Seguimientos"], ["por_enviar", "Por enviar"]];
-const COLOR_GRUPO = {
-  conversacion: "#2F7D22", sin_contacto: "#B7861F", seguimiento: "#C26A06", por_visitar: color.azulOceano, no_contactar: "#1E2A3A",
-};
+type V = Record<string, unknown> & { id: string; lat: number; lng: number; estado?: string; postura?: string | null };
+// 0025: «Falta visitar» son las casas grises (solo marcadas o sin conversación todavía).
+const FILTROS: [string, string][] = [["todas", "Todas"], ["mias", "Solo lo mío"], ["pendientes", "Falta visitar"], ["seguimiento", "Seguimientos"], ["por_enviar", "Por enviar"]];
+// Tono de la insignia de la ficha según la postura de la casa (0025).
+const TONO_CLASE: Record<ClaseCasa, Tono> = { apoya: "verde", duda: "naranja", otro: "rojo", marcada: "gris", no_contactar: "rojo", sin_uso: "gris" };
 // Equipo en jornada (0024): color del punto y tono de la ficha según cómo está cada persona.
 const COLOR_MIEMBRO: Record<EstadoMiembro, string> = {
   sos: color.rojo, alerta: color.naranja, sin_ubicacion: "#8A8A8A", desactualizado: "#8A8A8A", al_dia: color.azul,
@@ -119,18 +120,20 @@ export default function Mapa() {
     return () => { vivo = false; };
   }, [app.almacen, app.version]);
 
-  // P-10: al tocar una casa se carga lo que se recogió de ella (desde el teléfono, funciona sin señal).
+  // P-10: al tocar una casa se carga lo que se recogió de ella (desde el teléfono, funciona sin señal). Al llegar datos
+  // nuevos se recarga SIN volver a «Cargando…»: antes la ficha parpadeaba con cada sincronización.
+  const selId = sel?.id ?? null;
+  useEffect(() => { setCasa(null); }, [selId]);
   useEffect(() => {
     let vivo = true;
-    setCasa(null);
-    if (sel) cargarCasa(app.almacen, sel.id).then((d) => { if (vivo) setCasa(d); });
+    if (selId) cargarCasa(app.almacen, selId).then((d) => { if (vivo) setCasa(d); });
     return () => { vivo = false; };
-  }, [sel, app.almacen, app.version]);
+  }, [selId, app.almacen, app.version]);
   const resumen = useMemo(() => (casa ? resumenCasa(casa) : null), [casa]);
 
   const visibles = useMemo(() => viviendas.filter((v) => {
     if (filtro === "mias") return v.creado_por === app.usuarioId;
-    if (filtro === "pendientes") return v.estado === "por_visitar";
+    if (filtro === "pendientes") return claseCasa(v) === "marcada";
     if (filtro === "seguimiento") return v.estado === "requiere_seguimiento";
     if (filtro === "por_enviar") return pendientes.has(v.id);
     return true;
@@ -138,11 +141,14 @@ export default function Mapa() {
 
   const puntos = useMemo(() => ({
     type: "FeatureCollection" as const,
-    features: visibles.filter((v) => typeof v.lat === "number").map((v) => ({
-      type: "Feature" as const, id: v.id,
-      properties: { id: v.id, estado: v.estado ?? "por_visitar", icono: ICONO_ESTADO[v.estado ?? "por_visitar"] ?? "m-por-visitar", pendiente: pendientes.has(v.id) },
-      geometry: { type: "Point" as const, coordinates: [v.lng, v.lat] },
-    })),
+    features: visibles.filter((v) => typeof v.lat === "number").map((v) => {
+      const clase = claseCasa(v);   // 0025: el color de la casa es su postura (gris, verde, amarillo, rojo con candado)
+      return {
+        type: "Feature" as const, id: v.id,
+        properties: { id: v.id, estado: v.estado ?? "por_visitar", clase, icono: ICONO_CLASE[clase], pendiente: pendientes.has(v.id) },
+        geometry: { type: "Point" as const, coordinates: [v.lng, v.lat] },
+      };
+    }),
   }), [visibles, pendientes]);
 
   const poligonos = useMemo(() => ({
@@ -248,7 +254,7 @@ export default function Mapa() {
               if (v) { setPredio(null); setMiembro(null); setRecorrido(null); setSel(v); }
             }}>
             <Layer id="grupos" type="circle" filter={["has", "point_count"]} style={{
-              circleColor: colorDominante(COLOR_GRUPO, color.azulOceano) as never,
+              circleColor: colorDominante(COLOR_GRUPO, COLOR_CLASE.sin_uso) as never,
               circleRadius: ["step", ["get", "point_count"], 18, 10, 22, 50, 27] as never,
               circleStrokeColor: modoSol ? color.negro : color.blanco, circleStrokeWidth: 3,
             }} />
@@ -429,12 +435,19 @@ function FichaRapida({ v, casa, resumen, pendiente, onCerrar, onDetalle, onVisit
             {resumen?.lugar ? <Text style={e.apoyo}>{resumen.lugar}</Text> : null}
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            <Semaforo nivel={resumen?.calidad} />
-            {resumen ? <Insignia texto={resumen.estado} tono={v.estado === "no_contactar" ? "rojo" : v.estado === "requiere_seguimiento" ? "naranja" : "azul"} /> : null}
+            {resumen && !resumen.soloMarcada ? <Semaforo nivel={resumen.calidad} /> : null}
+            {/* 0025: la postura de la casa (el color del mapa) y, si sigue gris, qué pasó en la última visita */}
+            {resumen ? <Insignia texto={resumen.claseTexto} tono={TONO_CLASE[resumen.clase]} icono={resumen.clase === "otro" || resumen.clase === "no_contactar" ? "candado" : undefined} /> : null}
+            {resumen && resumen.clase === "marcada" && resumen.estadoClave !== "por_visitar" ? <Insignia texto={resumen.estado} tono="azul" /> : null}
+            {resumen?.estadoClave === "requiere_seguimiento" ? <Insignia texto="Seguimiento" tono="naranja" /> : null}
             {pendiente ? <Insignia texto="Por enviar" tono="naranja" icono="nube" /> : null}
           </View>
           {resumen?.noContactar ? <Aviso tipo="error" icono="candado" texto="No volver: la familia pidió no ser contactada." /> : null}
-          {resumen ? (
+          {resumen?.clase === "otro" ? <Aviso tipo="info" icono="candado" texto="Ya está comprometida con otro candidato. Priorice las casas en duda y las que faltan por visitar." /> : null}
+          {resumen?.soloMarcada ? (
+            <Aviso tipo="info" icono="pin" texto={`Casa marcada para visitar después.${resumen.referencia ? ` Referencia: ${resumen.referencia}.` : ""} Toque «Registrar la visita» cuando esté frente a ella.`} />
+          ) : null}
+          {resumen?.soloMarcada ? null : resumen ? (
             <View style={e.tresColumnas}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={e.apoyo}>Última visita</Text>
@@ -456,8 +469,17 @@ function FichaRapida({ v, casa, resumen, pendiente, onCerrar, onDetalle, onVisit
               </View>
             </View>
           ) : null}
-          <Boton texto="Ver detalles" onPress={onDetalle} />
-          {v.estado !== "no_contactar" ? <Boton texto="Nueva visita" variante="contorno" onPress={onVisita} /> : null}
+          {resumen?.soloMarcada ? (
+            <>
+              <Boton texto="Registrar la visita" icono="mas" onPress={onVisita} />
+              <Boton texto="Ver detalles" variante="contorno" onPress={onDetalle} />
+            </>
+          ) : (
+            <>
+              <Boton texto="Ver detalles" onPress={onDetalle} />
+              {(casa?.vivienda.estado ?? v.estado) !== "no_contactar" ? <Boton texto="Nueva visita" variante="contorno" onPress={onVisita} /> : null}
+            </>
+          )}
           <Enlace centrado texto="Cómo llegar" onPress={() => Linking.openURL(`geo:${v.lat},${v.lng}?q=${v.lat},${v.lng}`)} />
         </ScrollView>
       </Animated.View>
