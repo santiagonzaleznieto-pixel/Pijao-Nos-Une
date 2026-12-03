@@ -150,6 +150,8 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
 
 ### 13. Panel sin aplicación autenticadora y borrado por el Administrador (app 0.25.0)
 
+- [x] **Migración 0026 aplicada y verificada en producción el 3 de diciembre de 2026.**
+
 - [ ] **Aprobar pasar los cambios a `main`** para publicar el panel nuevo: el que está en línea es del 18 de noviembre y todavía pide la aplicación autenticadora.
 - [ ] **Instalar la 0.25.0** en los teléfonos del Director y del Administrador. Para entrar al panel: correo y contraseña, y luego el código que aparece en la app (con la app abierta). Un teléfono recién registrado muestra códigos 6 horas después de registrarse.
 - [ ] **Respaldos** (`tools/respaldo.ps1 -Configurar` y `-Programar`): ahora el Administrador puede borrar datos desde el panel, y sin respaldo no hay vuelta atrás.
