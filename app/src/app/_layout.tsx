@@ -110,6 +110,7 @@ function Guardian() {
         <Stack.Screen name="eventos" options={{ title: "Eventos" }} />
         <Stack.Screen name="evento-nuevo" options={{ title: "Programar evento" }} />
         <Stack.Screen name="anuncio-nuevo" options={{ title: "Publicar anuncio" }} />
+        <Stack.Screen name="tarea-nueva" options={{ title: "Asignar tarea" }} />
         <Stack.Screen name="calendario" options={{ title: "Calendario electoral" }} />
         <Stack.Screen name="invitar" options={{ title: "Invitar y aprobar" }} />
       </Stack>

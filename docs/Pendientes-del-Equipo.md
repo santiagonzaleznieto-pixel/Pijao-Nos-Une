@@ -159,7 +159,8 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
 
 ### 14. Eventos y anuncios con foto desde la app (app 0.26.0)
 
-- [ ] **Autorizar la migración 0027** (anuncios con foto). Sin ella se pueden programar eventos y publicar anuncios sin foto; con foto da error.
+- [x] **Migración 0027 aplicada el 4 de diciembre de 2026** (anuncios con foto).
+- [ ] **Instalar la 0.27.0** y probar «Tareas» → «Asignar tarea» a un colaborador, y que a él le aparezca.
 - [ ] **Instalar la 0.26.0** y probar: Más → Eventos → «Programar evento»; Más → Anuncios → «Publicar anuncio» con una foto, y verlo desde la cuenta de un colaborador.
 
 ### Lo que Claude ya dejó hecho o hace sin usted

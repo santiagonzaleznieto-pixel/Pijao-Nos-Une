@@ -72,6 +72,8 @@ export const ENVIOS: Record<string, Envio> = {
   // 3 de diciembre de 2026: la dirección programa eventos y publica anuncios (sin foto) desde la app, también sin señal.
   evento_guardar: (i, rpc) => rpc("rpc_evento_guardar", { p: i.payload }),
   crear_anuncio: (i, rpc) => rpc("rpc_crear_anuncio", { p: i.payload }),
+  // 4 de diciembre de 2026: la dirección (u O-09) asigna tareas a una persona del equipo desde la app.
+  crear_tarea: (i, rpc) => rpc("rpc_crear_tarea", { p: i.payload }),
   eliminar: (i, rpc) => rpc("rpc_eliminar_registro", { p_tabla: i.payload?.tabla, p_id: i.payload?.id, p_motivo: i.payload?.motivo ?? "" }),
   anuncio_leido: (i, rpc) => rpc("rpc_anuncio_leido", { p_id: i.payload?.id }),
   completar_ingreso: (i, rpc) => rpc("rpc_completar_ingreso", { p_puntaje: i.payload?.puntaje, p_acuerdos_version: i.payload?.acuerdos_version }),

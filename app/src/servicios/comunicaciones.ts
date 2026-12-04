@@ -66,3 +66,34 @@ export async function urlImagenAnuncio(cliente: SupabaseClient, ruta: string): P
     return r.error ? null : r.data?.signedUrl ?? null;
   } catch { return null; }
 }
+
+// ------------------------------------------------------------------ tareas (4 de diciembre de 2026)
+export interface PersonaEquipo { id: string; nombre: string; rol: string }
+
+/** Las personas activas del equipo a quienes se puede asignar una tarea. Con señal se leen del servidor (el Director y el
+ *  Administrador las ven todas); sin señal, la última lista guardada en el teléfono. */
+export async function equipoParaTareas(cliente: SupabaseClient, almacen: Almacen, conectado: boolean): Promise<PersonaEquipo[]> {
+  if (conectado) {
+    const r = await cliente.from("perfiles").select("id,nombre_completo,rol").eq("estado", "activo").order("nombre_completo");
+    if (!r.error && r.data) {
+      const lista = (r.data as { id: string; nombre_completo: string | null; rol: string }[])
+        .map((p) => ({ id: p.id, nombre: p.nombre_completo || "Sin nombre", rol: p.rol }));
+      await almacen.setMeta("equipo_para_tareas", lista);
+      return lista;
+    }
+  }
+  return (await almacen.getMeta<PersonaEquipo[]>("equipo_para_tareas")) ?? [];
+}
+
+export interface TareaNueva {
+  titulo: string; descripcion: string | null; tipo: string; prioridad: "normal" | "alta"; asignado_a: string; fecha_limite: string | null;
+}
+
+/** Asigna una tarea: sale con la cola (también sin señal); a la persona le aparece en «Tareas» en su próxima sincronización. */
+export async function crearTarea(almacen: Almacen, usuarioId: string, t: TareaNueva): Promise<string> {
+  const id = nuevoId();
+  const datos = { id, ...t, titulo: t.titulo.trim(), descripcion: t.descripcion?.trim() || null };
+  await almacen.encolar({ id: nuevoId(), tipo: "crear_tarea", payload: datos, usuario_id: usuarioId, depende_de: null });
+  await almacen.guardar("tareas", { ...datos, estado: "pendiente", creado_por: usuarioId, creado_en: iso(), actualizado_en: iso() }, true);
+  return id;
+}
