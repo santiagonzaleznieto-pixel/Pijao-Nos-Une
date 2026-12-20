@@ -152,7 +152,7 @@ Claude dejó hecho todo lo que podía hacer sin usted (lista al final). Esto es 
 
 - [x] **Migración 0026 aplicada y verificada en producción el 3 de diciembre de 2026.**
 
-- [ ] **Aprobar pasar los cambios a `main`** para publicar el panel nuevo: el que está en línea es del 18 de noviembre y todavía pide la aplicación autenticadora.
+- [x] **Panel nuevo publicado el 20 de diciembre de 2026** (cambios pasados a `main` con aprobación del dueño): ya no pide aplicación autenticadora, sino el código que aparece en la app.
 - [ ] **Instalar la 0.25.0** en los teléfonos del Director y del Administrador. Para entrar al panel: correo y contraseña, y luego el código que aparece en la app (con la app abierta). Un teléfono recién registrado muestra códigos 6 horas después de registrarse.
 - [ ] **Respaldos** (`tools/respaldo.ps1 -Configurar` y `-Programar`): ahora el Administrador puede borrar datos desde el panel, y sin respaldo no hay vuelta atrás.
 - [ ] Leer `docs/Analisis-Seguridad-Diciembre-2026.md` y decidir qué se hace de la seguridad (huella en cada apertura, aprobación de teléfonos, llave de acceso con huella).
