@@ -77,6 +77,10 @@ export interface Dispositivo {
   ultimo_acceso: string; activo: boolean; reportado_perdido_en: string | null; cola_pendiente: number | null;
   ultima_sincronizacion: string | null; espacio_libre_mb: number | null; bateria_pct: number | null;
 }
+/** Teléfono del Director o del Administrador que todavía no muestra los códigos del panel (0028). */
+export interface TelefonoPorAprobar {
+  id: string; usuario: string; rol: string; modelo: string | null; registrado_en: string; estado: "por_aprobar" | "en_espera"; propio: boolean;
+}
 
 import type { DatosCasa } from "@nucleo/ficha";
 
@@ -174,6 +178,10 @@ export interface Fuente {
   designarDirector(id: string): Promise<void>;
   dispositivosDe(id: string): Promise<Dispositivo[]>;
   reportarPerdido(dispositivoId: string): Promise<void>;
+  /** Código de un solo uso para que la persona cambie su contraseña en la app. */
+  codigoAcceso(id: string): Promise<{ codigo: string; expira_en: string }>;
+  telefonosPorAprobar(): Promise<TelefonoPorAprobar[]>;
+  aprobarTelefono(dispositivoId: string): Promise<void>;
   // P-37 permisos
   catalogoPermisos(): Promise<DefPermiso[]>;
   permisosDe(id: string): Promise<PermisoOtorgado[]>;

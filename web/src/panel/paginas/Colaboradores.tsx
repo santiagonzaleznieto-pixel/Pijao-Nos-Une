@@ -4,7 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { ESTADO_CUENTA, ESTADO_INVITACION, ROL } from "../../logica/textos";
 import { URL_APK } from "../../logica/enlaces";
 import { fecha, fechaHora, haceCuanto } from "../../logica/utiles";
-import type { Colaborador } from "../datos/tipos";
+import type { Colaborador, TelefonoPorAprobar } from "../datos/tipos";
 import { Aviso, Chip, Confirmar, Encabezado, esAdmin, Estado, Pestanas, useAccion, useCarga, usePanel } from "../ui";
 
 const FILTROS = [
@@ -29,6 +29,7 @@ export function Colaboradores() {
         <button type="button" className="boton" onClick={() => setInvitando((v) => !v)}>{invitando ? "Cerrar" : "Invitar a alguien"}</button>
       </Encabezado>
       {invitando && <Invitar />}
+      <TelefonosPorAprobar />
       <Pestanas opciones={FILTROS} valor={filtro} cambiar={setFiltro} />
       <label htmlFor="buscar" className="visualmente-oculto">Buscar por nombre</label>
       <input id="buscar" type="text" placeholder="Buscar por nombre…" value={buscar} onChange={(e) => setBuscar(e.target.value)} style={{ maxWidth: 360, marginBottom: 12 }} />
@@ -37,6 +38,45 @@ export function Colaboradores() {
       </Estado>
       <Invitaciones />
     </>
+  );
+}
+
+/** 0028: un teléfono nuevo del Director o del Administrador solo muestra códigos del panel si la otra persona lo aprueba. */
+function TelefonosPorAprobar() {
+  const { fuente } = usePanel();
+  const carga = useCarga(() => fuente.telefonosPorAprobar(), [fuente]);
+  const accion = useAccion();
+  const [elegido, setElegido] = useState<TelefonoPorAprobar | null>(null);
+  if (carga.error) return <Aviso tipo="error">No se pudo ver si hay teléfonos por aprobar: {carga.error}</Aviso>;
+  if (!carga.datos?.length) return null;
+  return (
+    <div className="tarjeta">
+      <h2>Teléfonos por aprobar</h2>
+      <p className="suave pequeno">Estos teléfonos todavía no muestran los códigos para entrar al panel. Antes de aprobar uno, llame a la persona y confirme que es suyo.</p>
+      {accion.error && <Aviso tipo="error">{accion.error}</Aviso>}
+      <div className="tabla-envoltura">
+        <table>
+          <thead><tr><th>Persona</th><th>Teléfono</th><th>Registrado</th><th></th></tr></thead>
+          <tbody>
+            {carga.datos.map((t) => (
+              <tr key={t.id}>
+                <td>{t.usuario} <span className="suave">({ROL[t.rol] ?? t.rol})</span></td>
+                <td>{t.modelo ?? "Modelo desconocido"}</td>
+                <td>{fechaHora(t.registrado_en)}</td>
+                <td>
+                  {t.propio
+                    ? <Chip nivel="neutro">{t.estado === "en_espera" ? "Queda listo solo, a las pocas horas" : "Lo aprueba la otra persona"}</Chip>
+                    : <button type="button" className="boton chico" onClick={() => setElegido(t)}>Aprobar</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Confirmar abierto={!!elegido} titulo={`Aprobar el teléfono de ${elegido?.usuario ?? ""}`} textoBoton="Sí, es de esa persona"
+                 alConfirmar={() => accion.ejecutar(() => fuente.aprobarTelefono(elegido!.id), "Teléfono aprobado.").then((ok) => { if (ok) carga.recargar(); return ok; })}
+                 alCerrar={() => setElegido(null)} />
+    </div>
   );
 }
 

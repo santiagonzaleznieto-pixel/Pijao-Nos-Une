@@ -5,9 +5,15 @@
 \o /dev/null
 set client_min_messages = notice;
 
+-- 0028: «aal2» quiere decir «en el panel, con el código de la app confirmado en esta misma sesión».
 create or replace function pg_temp.como(p_uid uuid, p_aal text default 'aal1') returns void language plpgsql as $$
+declare v_ses uuid := md5(p_uid::text || p_aal)::uuid;
 begin
-  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal)::text, false);
+  if p_aal = 'aal2' then
+    insert into auth.sessions (id, user_id) values (v_ses, p_uid) on conflict (id) do nothing;
+    insert into public.accesos_panel (usuario_id, sesion_id, codigo, expira_en, confirmado_en) values (p_uid, v_ses::text, '000000', now(), now());
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal, 'session_id', v_ses)::text, false);
   perform set_config('request.jwt.claim.sub', p_uid::text, false);
 end $$;
 create or replace function pg_temp.como_anonimo(p_ip text) returns void language plpgsql as $$

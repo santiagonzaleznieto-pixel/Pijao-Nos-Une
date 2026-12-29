@@ -102,6 +102,8 @@ export const ACCION_AUDITORIA: Record<string, string> = {
   plan_cierre: "Ejecutó el plan de cierre",
   dispositivo_nuevo: "Conectó un teléfono nuevo",
   dispositivo_perdido: "Reportó un teléfono perdido",
+  dispositivo_aprobado: "Aprobó un teléfono para los códigos del panel",
+  codigo_acceso_anulado: "Código de recuperación anulado",
   configuracion: "Cambió un valor de configuración",
   catalogo: "Cambió un catálogo",
   texto_legal: "Publicó un texto legal",

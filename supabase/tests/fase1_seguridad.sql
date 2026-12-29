@@ -7,9 +7,15 @@ set client_min_messages = notice;
 set app.pii_key = 'llave-de-prueba-solo-para-el-ambiente-local-0123456789';
 
 -- --------------------------------------------------------------- utilidades de prueba
+-- 0028: «aal2» quiere decir «en el panel, con el código de la app confirmado en esta misma sesión».
 create or replace function pg_temp.como(p_uid uuid, p_aal text default 'aal1') returns void language plpgsql as $$
+declare v_ses uuid := md5(p_uid::text || p_aal)::uuid;
 begin
-  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal)::text, false);
+  if p_aal = 'aal2' then
+    insert into auth.sessions (id, user_id) values (v_ses, p_uid) on conflict (id) do nothing;
+    insert into public.accesos_panel (usuario_id, sesion_id, codigo, expira_en, confirmado_en) values (p_uid, v_ses::text, '000000', now(), now());
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal, 'session_id', v_ses)::text, false);
   perform set_config('request.jwt.claim.sub', p_uid::text, false);
 end $$;
 create or replace function pg_temp.afirmar(p_ok boolean, p_que text) returns void language plpgsql as $$
@@ -82,7 +88,8 @@ set role authenticated;
 select public.rpc_aprobar_usuario('00000000-0000-0000-0000-0000000000c1');
 select public.rpc_aprobar_usuario('00000000-0000-0000-0000-0000000000c2');
 select public.rpc_aprobar_usuario('00000000-0000-0000-0000-0000000000d1');
--- 0020: ya no se exige la verificación en dos pasos (decisión del dueño); antes aquí se probaba que fallara.
+select pg_temp.debe_fallar($q$select public.rpc_designar_director('00000000-0000-0000-0000-0000000000d1')$q$,
+  'código de la app', '0028: designar al Director exige el código de la app');
 reset role;
 select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'aal2');
 set role authenticated;
@@ -175,7 +182,7 @@ reset role;
 select pg_temp.afirmar((select r ->> 'cedula' = '12345678' from _completa), 'El Director ve la cédula completa');
 
 -- M3: un permiso de riesgo alto necesita vencimiento.
-select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.como('00000000-0000-0000-0000-0000000000d1', 'aal2');
 set role authenticated;
 select pg_temp.debe_fallar($q$select public.rpc_set_permiso('00000000-0000-0000-0000-0000000000c2', 'O-01', true)$q$,
   'vencimiento', 'M3: O-01 sin vencimiento se rechaza');
@@ -231,7 +238,7 @@ select pg_temp.afirmar((select primer_nombre = '(eliminado)' and cedula_enc is n
 -- M5: la auditoría no se modifica, no se vacía y su cadena está íntegra.
 select pg_temp.debe_fallar($q$update public.auditoria set accion = 'x'$q$, 'no se puede', 'M5: la auditoría no se edita');
 select pg_temp.debe_fallar($q$truncate public.auditoria$q$, 'no se puede', 'M5: la auditoría no se vacía');
-select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'aal2');
 set role authenticated;
 create temp table _cadena as select public.rpc_verificar_auditoria() as r;
 reset role;
@@ -258,7 +265,10 @@ set role authenticated;
 select public.rpc_latido('{"identificador":"tel-1"}');
 select public.rpc_latido('{"identificador":"tel-2"}');
 create temp table _tel3 as select public.rpc_latido('{"identificador":"tel-3"}') as r;
+reset role;   -- 0028: el identificador ya no se lee desde la app
 create temp table _id1 as select id from public.dispositivos where identificador = 'tel-1';
+grant select on _id1 to authenticated;
+set role authenticated;
 select public.rpc_reportar_perdido((select id from _id1));
 create temp table _tel1 as select public.rpc_latido('{"identificador":"tel-1"}') as r;
 reset role;

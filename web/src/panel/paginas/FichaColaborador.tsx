@@ -7,7 +7,7 @@ import type { Colaborador, DefPermiso, PermisoOtorgado, Plantilla, Zona } from "
 import { Aviso, Chip, Confirmar, Encabezado, esAdmin, Estado, Interruptor, useAccion, useCarga, usePanel } from "../ui";
 import { nivelEstado } from "./Colaboradores";
 
-type Dialogo = null | "suspender" | "baja" | "rechazar" | "director";
+type Dialogo = null | "suspender" | "baja" | "rechazar" | "director" | "codigo";
 
 export function FichaColaborador({ id }: { id: string }) {
   const { fuente } = usePanel();
@@ -27,6 +27,7 @@ function Ficha({ c, recargar }: { c: Colaborador; recargar: () => void }) {
   const { fuente, perfil } = usePanel();
   const accion = useAccion();
   const [dialogo, setDialogo] = useState<Dialogo>(null);
+  const [acceso, setAcceso] = useState<{ codigo: string; expira_en: string } | null>(null);
   const hecho = (ok: boolean) => { if (ok) recargar(); return ok; };
   const admin = esAdmin(perfil);
   const esYo = c.id === perfil.id;
@@ -63,8 +64,15 @@ function Ficha({ c, recargar }: { c: Colaborador; recargar: () => void }) {
           {admin && c.rol === "colaborador" && (c.estado === "activo" || c.estado === "aprobado") && (
             <button type="button" className="boton secundario" onClick={() => setDialogo("director")}>Designar como Director</button>
           )}
+          {(c.estado === "activo" || c.estado === "aprobado") && (c.rol === "colaborador" || admin) && (
+            <button type="button" className="boton secundario" onClick={() => setDialogo("codigo")}>Olvidó la contraseña</button>
+          )}
           {admin && c.estado !== "baja" && <button type="button" className="boton peligro" onClick={() => setDialogo("baja")}>Dar de baja</button>}
         </div>
+      )}
+
+      {acceso && (
+        <Aviso tipo="ok">Código para {c.nombre_completo}: <strong className="mono" style={{ fontSize: "1.3rem", letterSpacing: 2 }}>{acceso.codigo}</strong>. Sirve una sola vez y vence el {fechaHora(acceso.expira_en)}. En la app, la persona toca «Olvidé mi contraseña» y lo escribe. Entrégueselo en persona o por llamada.</Aviso>
       )}
 
       <div className="tarjeta">
@@ -94,6 +102,10 @@ function Ficha({ c, recargar }: { c: Colaborador; recargar: () => void }) {
                  texto={<p>La persona no podrá usar la app y sus permisos opcionales se apagan. Puede reactivarla después.</p>}
                  pideMotivo="Motivo de la suspensión" textoBoton="Suspender" peligro
                  alConfirmar={(m) => accion.ejecutar(() => fuente.suspender(c.id, m), "Cuenta suspendida.").then(hecho)} alCerrar={() => setDialogo(null)} />
+      <Confirmar abierto={dialogo === "codigo"} titulo={`Código para ${c.nombre_completo}`}
+                 texto={<p>Con este código la persona cambia su contraseña. Antes de darlo, confirme por llamada que de verdad es ella.</p>}
+                 textoBoton="Crear código"
+                 alConfirmar={() => accion.ejecutar(async () => setAcceso(await fuente.codigoAcceso(c.id)))} alCerrar={() => setDialogo(null)} />
       <Confirmar abierto={dialogo === "baja"} titulo={`Dar de baja a ${c.nombre_completo}`}
                  texto={<p>La cuenta queda cerrada, se apagan sus permisos y se quitan sus zonas. Sus teléfonos borran los datos en la próxima conexión.</p>}
                  pideMotivo="Motivo de la baja" textoBoton="Dar de baja" peligro

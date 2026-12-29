@@ -5,9 +5,15 @@
 set client_min_messages = notice;
 set app.pii_key = 'llave-de-prueba-solo-para-el-ambiente-local-0123456789';
 
+-- 0028: «aal2» quiere decir «en el panel, con el código de la app confirmado en esta misma sesión».
 create or replace function pg_temp.como(p_uid uuid, p_aal text default 'aal1') returns void language plpgsql as $$
+declare v_ses uuid := md5(p_uid::text || p_aal)::uuid;
 begin
-  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal)::text, false);
+  if p_aal = 'aal2' then
+    insert into auth.sessions (id, user_id) values (v_ses, p_uid) on conflict (id) do nothing;
+    insert into public.accesos_panel (usuario_id, sesion_id, codigo, expira_en, confirmado_en) values (p_uid, v_ses::text, '000000', now(), now());
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal, 'session_id', v_ses)::text, false);
   perform set_config('request.jwt.claim.sub', p_uid::text, false);
 end $$;
 create or replace function pg_temp.afirmar(p_ok boolean, p_que text) returns void language plpgsql as $$
@@ -118,7 +124,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000c1');
 set role authenticated;
 select pg_temp.debe_fallar($q$select public.rpc_duplicados()$q$, 'permiso', '0021: un colaborador sin O-20 no ve los duplicados');
 reset role;
-select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'aal2');
 set role authenticated;
 create temp table _dup as select public.rpc_duplicados() as r;
 reset role;
@@ -129,7 +135,7 @@ select pg_temp.afirmar((select exists (select 1 from jsonb_array_elements(r -> '
                                         where x ->> 'motivo' = 'Mismo nombre y fecha de nacimiento') from _dup),
                        '0021: detecta la persona repetida (nombre sin tildes y misma fecha de nacimiento)');
 
-select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'aal2');
 set role authenticated;
 create temp table _fv as select public.rpc_fusionar_viviendas('21000000-0000-0000-0000-0000000000a1', '21000000-0000-0000-0000-0000000000a2', 'Registrada dos veces') as r;
 create temp table _fp as select public.rpc_fusionar_personas('21000000-0000-0000-0000-000000000001', '21000000-0000-0000-0000-000000000002', 'La misma señora') as r;
@@ -143,7 +149,7 @@ select pg_temp.afirmar((select public._dec(cedula_enc) = '24123456' and cedula_h
                        and (select eliminado_en is not null and cedula_hash is null from public.personas where id = '21000000-0000-0000-0000-000000000002')
                        and (select persona_id = '21000000-0000-0000-0000-000000000001' from public.consentimientos where id = '21000000-0000-0000-0000-0000000000c2'),
                        '0021: al unir personas se completa la que queda (cédula, teléfono) y se conservan sus autorizaciones');
-select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'aal2');
 set role authenticated;
 select pg_temp.debe_fallar($q$select public.rpc_fusionar_personas('21000000-0000-0000-0000-000000000001', '21000000-0000-0000-0000-000000000003')$q$,
                            'cédulas distintas', '0021: no se unen personas con cédulas distintas');
@@ -157,7 +163,7 @@ select pg_temp.afirmar((select exists (select 1 from jsonb_array_elements(r) x w
 -- «No son la misma»: la pareja no vuelve a aparecer.
 insert into public.personas (id, vivienda_id, primer_nombre, primer_apellido, creado_por, estado, fecha_nacimiento) values
   ('21000000-0000-0000-0000-000000000004', '21000000-0000-0000-0000-0000000000b1', 'Pedro', 'Rios', '00000000-0000-0000-0000-0000000000c2', 'activa', null);
-select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'aal2');
 set role authenticated;
 create temp table _dup2 as select public.rpc_duplicados() as r;
 select public.rpc_duplicado_descartar('persona', '21000000-0000-0000-0000-000000000004', '21000000-0000-0000-0000-000000000003');
@@ -178,7 +184,7 @@ set role authenticated;
 select pg_temp.debe_fallar($q$select public.rpc_sortear_verificaciones()$q$, 'permiso', '0021: un colaborador sin O-07 no sortea');
 select pg_temp.debe_fallar($q$select count(*) from public.verificaciones$q$, 'permission denied', '0021: nadie lee las verificaciones directamente');
 reset role;
-select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'aal2');
 set role authenticated;
 create temp table _s1 as select public.rpc_sortear_verificaciones() as r;
 create temp table _s2 as select public.rpc_sortear_verificaciones() as r;
@@ -190,7 +196,7 @@ select pg_temp.afirmar((select (r ->> 'sorteadas')::int >= 1 and not (r ->> 'ya_
                        '0021: el sorteo toma visitas con conversación y autorización de contacto, y no se repite');
 select pg_temp.afirmar((select r #>> '{filas,0,telefono}' = '3101234567' and r #>> '{filas,0,estado}' = 'pendiente' from _ver),
                        '0021: la lista para llamar trae el teléfono de quien autorizó el contacto');
-select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'aal2');
 set role authenticated;
 select public.rpc_verificacion_resultado(((select r #>> '{filas,0,id}' from _ver))::uuid, 'no_confirmada', 'Dice que nadie fue');
 reset role;
@@ -203,7 +209,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000c2');
 set role authenticated;
 select pg_temp.debe_fallar($q$select public.rpc_informe_semana()$q$, 'permiso', '0021: un colaborador sin O-03 no ve el informe');
 reset role;
-select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'aal2');
 set role authenticated;
 create temp table _inf as select public.rpc_informe_semana() as r;
 reset role;

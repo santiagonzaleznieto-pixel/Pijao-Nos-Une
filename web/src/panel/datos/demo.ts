@@ -13,7 +13,7 @@ import type { AlertaCalidadPanel, AlertaSos, CumpleaneroPanel, EventoPanel, Inci
 import type { AlertaTerreno, MiembroTerreno } from "@nucleo/terreno";
 import type {
   AvisoPanel, MetricasPiloto,
-  CasaPanel, Colaborador, DefPermiso, Dispositivo, FilaAuditoria, FiltrosAuditoria, Fuente, Invitacion, OpcionCatalogo, PerfilPanel,
+  CasaPanel, Colaborador, DefPermiso, Dispositivo, TelefonoPorAprobar, FilaAuditoria, FiltrosAuditoria, Fuente, Invitacion, OpcionCatalogo, PerfilPanel,
   PermisoOtorgado, Plantilla, PuntoMapa, Resumen, Rol, Salud, Sesion, Solicitud, TextoLegal, ValorConfig, Zona,
 } from "./tipos";
 
@@ -71,6 +71,7 @@ export class FuenteDemo implements Fuente {
   private textosL: TextoLegal[];
   private solicitudesL: Solicitud[];
   private dispositivos: Dispositivo[] = [];
+  private telefonos: TelefonoPorAprobar[] = [];
   private puntos: PuntoMapa[] = [];
   private avisosL: AvisoPanel[] = [{
     id: "aviso-revision", tipo: "revision_permisos", creado_en: haceDias(2),
@@ -137,6 +138,9 @@ export class FuenteDemo implements Fuente {
       id: uuid(), usuario_id: u, modelo: ["Samsung A05", "Motorola E13", "Xiaomi Redmi 12C", "Samsung A15"][i], plataforma: "android",
       version_app: i === 1 ? "0.10.0" : "0.11.0", ultimo_acceso: haceDias(i * 0.7), activo: true, reportado_perdido_en: null,
       cola_pendiente: i === 2 ? 4 : 0, ultima_sincronizacion: haceDias(i === 2 ? 2 : 0, 1), espacio_libre_mb: 1800 - i * 400, bateria_pct: 80 - i * 15,
+    }));
+    this.telefonos = this.gente.filter((g) => g.rol === "director" || g.rol === "admin").map((g) => ({
+      id: uuid(), usuario: g.nombre_completo, rol: g.rol, modelo: "Motorola G54", registrado_en: haceDias(0.1), estado: "por_aprobar", propio: g.id === this.perfil.id,
     }));
     const estados = ["por_visitar", "visitada_conversacion", "visitada_conversacion", "visitada_sin_contacto", "requiere_seguimiento", "no_contactar", "deshabitada"];
     const posturas = ["apoya", "apoya", "duda", "otro_candidato"];   // 0025: las visitadas con conversación traen postura
@@ -318,6 +322,22 @@ export class FuenteDemo implements Fuente {
     if (!d) throw new ErrorPanel("Dispositivo no encontrado");
     d.activo = false; d.reportado_perdido_en = ahora();
     this.auditar("dispositivo_perdido", "seguridad", dispositivoId);
+  }
+  async codigoAcceso(id: string) {
+    await espera();
+    const p = this.persona(id);
+    if (p.rol !== "colaborador") this.exigirAdmin();
+    this.auditar("codigo_acceso", "perfil", id);
+    return { codigo: "DEMO234567", expira_en: new Date(Date.now() + 864e5).toISOString() };
+  }
+  async telefonosPorAprobar() { await espera(); return [...this.telefonos]; }
+  async aprobarTelefono(dispositivoId: string) {
+    await espera();
+    const t = this.telefonos.find((x) => x.id === dispositivoId);
+    if (!t) throw new ErrorPanel("Ese teléfono no existe o no necesita aprobación");
+    if (t.propio) throw new ErrorPanel("Su propio teléfono lo aprueba la otra persona de la dirección, no usted");
+    this.telefonos = this.telefonos.filter((x) => x !== t);
+    this.auditar("dispositivo_aprobado", "seguridad", dispositivoId);
   }
 
   // ------------------------------------------------------------------------------------------- P-37

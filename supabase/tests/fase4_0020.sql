@@ -3,9 +3,15 @@
 \o /dev/null
 set client_min_messages = notice;
 
+-- 0028: «aal2» quiere decir «en el panel, con el código de la app confirmado en esta misma sesión».
 create or replace function pg_temp.como(p_uid uuid, p_aal text default 'aal1') returns void language plpgsql as $$
+declare v_ses uuid := md5(p_uid::text || p_aal)::uuid;
 begin
-  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal)::text, false);
+  if p_aal = 'aal2' then
+    insert into auth.sessions (id, user_id) values (v_ses, p_uid) on conflict (id) do nothing;
+    insert into public.accesos_panel (usuario_id, sesion_id, codigo, expira_en, confirmado_en) values (p_uid, v_ses::text, '000000', now(), now());
+  end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal, 'session_id', v_ses)::text, false);
   perform set_config('request.jwt.claim.sub', p_uid::text, false);
 end $$;
 create or replace function pg_temp.afirmar(p_ok boolean, p_que text) returns void language plpgsql as $$
@@ -28,13 +34,18 @@ grant execute on function pg_temp.como(uuid, text), pg_temp.afirmar(boolean, tex
 
 update public.perfiles set estado = 'activo' where id in ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1');
 
--- Sin verificación en dos pasos: el Administrador con «aal1» cambia la configuración.
+-- Sin aplicación autenticadora: basta el código de la app confirmado en el panel (0026 y 0028).
 select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'aal1');
+set role authenticated;
+select pg_temp.debe_fallar($q$select public.rpc_config_guardar('radio_duplicados_m', '21')$q$, 'código de la app',
+                           '0028: solo con la contraseña no se cambia la configuración');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'aal2');
 set role authenticated;
 select public.rpc_config_guardar('radio_duplicados_m', '21');
 reset role;
 select pg_temp.afirmar((select valor = '21'::jsonb from public.configuracion where clave = 'radio_duplicados_m'),
-                       '0020: el Administrador sin dos pasos cambia la configuración');
+                       '0020: el Administrador cambia la configuración sin aplicación autenticadora');
 
 -- Código para recuperar el acceso: lo da el Administrador; un colaborador no puede.
 select pg_temp.como('00000000-0000-0000-0000-0000000000c1', 'aal1');

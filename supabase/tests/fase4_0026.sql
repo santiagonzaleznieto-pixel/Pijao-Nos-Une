@@ -7,9 +7,12 @@ set client_min_messages = notice;
 set app.pii_key = 'llave-de-prueba-solo-para-el-ambiente-local-0123456789';   -- la misma de fase1_seguridad.sql
 
 -- Como una sesión concreta (el panel y la app de la misma persona tienen sesiones distintas).
+-- 0028: la sesión tiene que existir en auth.sessions; aquí se nombra con un texto y se guarda como UUID.
+create or replace function pg_temp.ses(p text) returns text language sql immutable as $$ select md5(p)::uuid::text $$;
 create or replace function pg_temp.como(p_uid uuid, p_ses text default 'ses-x') returns void language plpgsql as $$
 begin
-  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', 'aal1', 'session_id', p_ses)::text, false);
+  insert into auth.sessions (id, user_id) values (pg_temp.ses(p_ses)::uuid, p_uid) on conflict (id) do nothing;
+  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', 'aal1', 'session_id', pg_temp.ses(p_ses))::text, false);
   perform set_config('request.jwt.claim.sub', p_uid::text, false);
 end $$;
 create or replace function pg_temp.afirmar(p_ok boolean, p_que text) returns void language plpgsql as $$
@@ -35,6 +38,7 @@ select pg_temp.afirmar((select (valor #>> '{}')::int >= 26 from public.configura
 select pg_temp.afirmar(not has_table_privilege('authenticated', 'public.accesos_panel', 'select'), '0026: nadie lee los códigos directamente');
 
 -- El teléfono del Administrador, registrado hace un día; y uno recién registrado.
+delete from public.accesos_panel;   -- confirmaciones simuladas de las pruebas anteriores
 delete from public.dispositivos where usuario_id = '00000000-0000-0000-0000-00000000000a';
 insert into public.dispositivos (usuario_id, identificador, modelo, registrado_en) values
   ('00000000-0000-0000-0000-00000000000a', 'tel-admin', 'Moto', now() - interval '1 day'),
@@ -66,10 +70,10 @@ select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'panel-1');
 set role authenticated;
 create temp table _mal as select public.rpc_panel_confirmar_codigo('000000x') as r;
 reset role;
-select pg_temp.afirmar((select not (r ->> 'ok')::boolean from _mal) or (select codigo = '000000' from public.accesos_panel where sesion_id = 'panel-1'),
+select pg_temp.afirmar((select not (r ->> 'ok')::boolean from _mal) or (select codigo = '000000' from public.accesos_panel where sesion_id = pg_temp.ses('panel-1')),
                        '0026: un código errado no deja entrar');
-select pg_temp.afirmar((select intentos >= 1 from public.accesos_panel where sesion_id = 'panel-1'), '0026: el intento errado queda contado');
-select codigo as cod from public.accesos_panel where sesion_id = 'panel-1' \gset
+select pg_temp.afirmar((select intentos >= 1 from public.accesos_panel where sesion_id = pg_temp.ses('panel-1')), '0026: el intento errado queda contado');
+select codigo as cod from public.accesos_panel where sesion_id = pg_temp.ses('panel-1') \gset
 select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'panel-1');
 set role authenticated;
 create temp table _bien as select public.rpc_panel_confirmar_codigo(:'cod') as r;
@@ -87,7 +91,7 @@ select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'panel-3');
 set role authenticated;
 select public.rpc_panel_pedir_codigo();
 reset role;
-select id as acc3, codigo as cod3 from public.accesos_panel where sesion_id = 'panel-3' \gset
+select id as acc3, codigo as cod3 from public.accesos_panel where sesion_id = pg_temp.ses('panel-3') \gset
 select pg_temp.como('00000000-0000-0000-0000-00000000000a', 'app-1');
 set role authenticated;
 select public.rpc_panel_rechazar_codigo(:'acc3'::uuid);
@@ -99,7 +103,7 @@ reset role;
 
 -- 4. El Director, aunque verifique su panel, no puede borrar.
 insert into public.accesos_panel (usuario_id, sesion_id, codigo, expira_en, confirmado_en)
-values ('00000000-0000-0000-0000-0000000000d1', 'panel-d', '123456', now() + interval '5 minutes', now());
+values ('00000000-0000-0000-0000-0000000000d1', pg_temp.ses('panel-d'), '123456', now() + interval '5 minutes', now());
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1', 'panel-d');
 set role authenticated;
 select pg_temp.debe_fallar($q$select public.rpc_admin_borrar('viviendas', gen_random_uuid(), 'x')$q$, 'Solo el Administrador', '0026: el Director no borra datos');

@@ -11,7 +11,7 @@ import type {
 } from "./tipos";
 import type { AlertaCalidadPanel, CumpleaneroPanel, EventoPanel, IncidentePanel, InformePanel, NecesidadPanel, NuevaTarea, NuevoEvento, PuntoRecorrido, Seguridad, TareaPanel } from "./tipos";
 import type {
-  AvisoPanel, MetricasPiloto, CasaPanel, Colaborador, DefPermiso, Dispositivo, FilaAuditoria, FiltrosAuditoria, Fuente, Invitacion, OpcionCatalogo, PerfilPanel,
+  AvisoPanel, MetricasPiloto, CasaPanel, Colaborador, DefPermiso, Dispositivo, TelefonoPorAprobar, FilaAuditoria, FiltrosAuditoria, Fuente, Invitacion, OpcionCatalogo, PerfilPanel,
   PermisoOtorgado, Plantilla, PuntoMapa, Resumen, Salud, Sesion, Solicitud, TextoLegal, ValorConfig, Zona,
 } from "./tipos";
 
@@ -151,6 +151,9 @@ export class FuenteSupabase implements Fuente {
       .eq("usuario_id", id).order("ultimo_acceso", { ascending: false }));
   }
   async reportarPerdido(dispositivoId: string) { await this.rpc("rpc_reportar_perdido", { p_dispositivo: dispositivoId }); }
+  codigoAcceso(id: string) { return this.rpc<{ codigo: string; expira_en: string }>("rpc_codigo_acceso", { p_usuario: id }); }
+  telefonosPorAprobar() { return this.rpc<TelefonoPorAprobar[]>("rpc_dispositivos_por_aprobar"); }
+  async aprobarTelefono(dispositivoId: string) { await this.rpc("rpc_dispositivo_aprobar", { p_dispositivo: dispositivoId }); }
 
   // ------------------------------------------------------------------------------------------- P-37
 
