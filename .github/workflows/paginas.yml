@@ -47,7 +47,28 @@ jobs:
           mkdir -p public/mapa
           /tmp/pmtiles extract "$FUENTE" public/mapa/pijao.pmtiles --bbox=-75.82,4.18,-75.55,4.45 --maxzoom=15
       - name: Predios de Pijao (IGAC · CC BY-SA 4.0)
-        run: mkdir -p public/mapa && bash ../tools/predios_igac.sh public/mapa/predios.pmtiles public/mapa/predios.json public/mapa/letras/Letra/0-255.pbf
+        # Máximo 5 minutos. Si el paso no termina o el IGAC no responde, se usan los predios de la página que ya está publicada.
+        # predios.json se escribe al final: si falta, lo demás quedó incompleto. La salida va a un archivo para que un proceso
+        # que quede colgado no retenga el paso.
+        env:
+          PAGINA: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/mapa
+        run: |
+          M=public/mapa; L=letras/Letra/0-255.pbf
+          mkdir -p "$M/letras/Letra"
+          timeout -k 15 300 bash ../tools/predios_igac.sh "$M/predios.pmtiles" "$M/predios.json" "$M/$L" > /tmp/predios.log 2>&1 < /dev/null || echo "El paso no terminó (código $?)"
+          cat /tmp/predios.log
+          if [ ! -s "$M/predios.json" ]; then
+            T="$(mktemp -d)"
+            if curl -sSf --retry 2 --max-time 60 -o "$T/p" "$PAGINA/predios.pmtiles" && [ "$(head -c 7 "$T/p")" = PMTiles ] \
+               && curl -sSf --retry 2 --max-time 60 -o "$T/l" "$PAGINA/$L" \
+               && curl -sSf --retry 2 --max-time 60 -o "$T/j" "$PAGINA/predios.json" && grep -q '"disponible": true' "$T/j"; then
+              cp "$T/p" "$M/predios.pmtiles"; cp "$T/l" "$M/$L"; cp "$T/j" "$M/predios.json"
+              echo "::warning::Se usan los predios ya publicados: $(cat "$T/j")"
+            else
+              rm -f "$M/predios.pmtiles"
+              echo "::warning::Sin predios nuevos ni publicados: el mapa sale sin esa capa."
+            fi
+          fi
       - run: npm ci
       - name: Pruebas, tipos y construcción
         run: |
